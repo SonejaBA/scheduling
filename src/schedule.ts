@@ -14,7 +14,8 @@ export const assignments = {
   lobby: { name: 'Lobby', short: 'Lobby', station: 'lobby' },
   'lobby-training': { name: 'Lobby Training', short: 'Lobby Trng', station: 'lobby' },
   lunch: { name: 'Lunch', short: 'Lunch', station: null },
-  '10-61': { name: '10-61', short: '10-61', station: null },
+  // Keep the existing key so saved drafts display the renamed break.
+  '10-61': { name: '1061', short: '1061', station: null },
 } satisfies Record<string, { name: string; short: string; station: Station | null }>
 
 export type Assignment = keyof typeof assignments

@@ -44,7 +44,7 @@ function StaffSchedule({ person, date, draft, onClose }: {
     </dl>
     {blocks.length ? <ol className="blocks">
       {blocks.map(block => <li key={block.start}>
-        <span className={`swatch ${assignments[block.assignment].station ?? block.assignment}`} />
+        <span className={`swatch ${block.assignment}`} />
         <div><strong>{assignments[block.assignment].name}</strong><span>{formatTime(block.start)}–{formatTime(block.end)}</span></div>
       </li>)}
     </ol> : <p className="muted">No assignments for this date.</p>}
@@ -170,7 +170,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                       onAssign({ id: person.id, first: row, last: row, tool: 'clear' })
                     }
                   }}>
-                  <button className={`slot ${details?.station ?? shown ?? 'blank'}${inRange ? ' range-preview' : ''}`}
+                  <button className={`slot ${shown ?? 'blank'}${inRange ? ' range-preview' : ''}`}
                     aria-label={`${person.name}, ${formatTime(row)}, ${assignment ? assignments[assignment].name : 'Unassigned'}`}
                     onClick={event => { if (event.button === 0 && event.detail === 0) onAssign({ id: person.id, first: row, last: row, tool }) }}
                     onDragOver={event => {

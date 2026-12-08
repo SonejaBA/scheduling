@@ -54,7 +54,7 @@ export function AssignmentPalette({ active, onSelect }: {
         <button type="button" className="tool" aria-label={name} aria-expanded={open === station}
           aria-controls={menuId} aria-describedby={detail ? `active-${station}` : undefined} data-selected={selected}
           draggable onClick={() => setOpen(station)} onDragStart={event => startDrag(event, selected ? active : options[0])} onDragEnd={endDrag}>
-          <span className={`swatch ${station}`} />{name}
+          <span className={`swatch ${selected ? active : station}`} />{name}
           {detail && <> <span className="variant-tag" id={`active-${station}`}>{detail}</span></>}
           <ChevronDown size={12} aria-hidden="true" />
         </button>
@@ -66,7 +66,7 @@ export function AssignmentPalette({ active, onSelect }: {
               onSelect(item)
               setOpen(undefined)
             }}>
-            {assignments[item].name}
+            <span className={`swatch ${item}`} />{assignments[item].name}
           </button>)}
         </div>
       </div>

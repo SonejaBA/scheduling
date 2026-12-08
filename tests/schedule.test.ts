@@ -58,7 +58,7 @@ test('variants count toward their parent station and retain their own time block
   assert.deepEqual(scheduleText(roster[0], '2026-12-07', getBlocks(slots)).split('\n').slice(1), [
     '8:00 AM–8:30 AM — FC 1', '8:30 AM–9:30 AM — FC 2', '9:30 AM–10:00 AM — FC 3',
     '10:00 AM–10:30 AM — Lab', '10:30 AM–11:00 AM — Lab Training',
-    '11:00 AM–11:30 AM — Lobby', '11:30 AM–12:00 PM — Lobby Training', '12:00 PM–12:30 PM — 10-61',
+    '11:00 AM–11:30 AM — Lobby', '11:30 AM–12:00 PM — Lobby Training', '12:00 PM–12:30 PM — 1061',
   ])
 })
 
