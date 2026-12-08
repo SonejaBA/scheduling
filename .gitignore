@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.local
+AGENTS.md
+matrix_reference.*

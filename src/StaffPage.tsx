@@ -1,0 +1,81 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { Icon } from './Icon'
+import { parseNames, type Staff } from './schedule'
+
+type Props = {
+  roster: Staff[]
+  onAdd: (names: string[]) => void
+  onRename: (id: string, name: string) => void
+  onMove: (id: string, direction: -1 | 1) => void
+}
+
+export function StaffPage({ roster, onAdd, onRename, onMove }: Props) {
+  const [input, setInput] = useState('')
+  const [editing, setEditing] = useState<Staff | null>(null)
+  const [notice, setNotice] = useState('')
+  const names = parseNames(input)
+
+  function add(event: FormEvent) {
+    event.preventDefault()
+    if (!names.length) return
+    onAdd(names)
+    setInput('')
+    setNotice(`${names.length} ${names.length === 1 ? 'name' : 'names'} added.`)
+  }
+
+  function rename(event: FormEvent) {
+    event.preventDefault()
+    if (!editing?.name.trim()) return
+    onRename(editing.id, editing.name.trim())
+    setEditing(null)
+    setNotice('Name updated.')
+  }
+
+  return <>
+    <div className="page-heading">
+      <h1>Staff roster</h1>
+      <p>Manage the names and column order used across all schedule dates.</p>
+    </div>
+    <div className="roster-layout">
+      <section className="panel add-panel" aria-labelledby="add-heading">
+        <h2 id="add-heading">Add staff</h2>
+        <form onSubmit={add}>
+          <label htmlFor="names">Staff names</label>
+          <p className="field-note" id="names-hint">Enter one name or paste several, one per line.</p>
+          <textarea id="names" aria-describedby="names-hint" rows={5} placeholder={'Staff 4\nStaff 7\nStaff 9'}
+            value={input} onChange={event => setInput(event.target.value)} />
+          <button className="primary" disabled={!names.length}><Icon name="plus" /> Add to roster</button>
+          <span className="notice" role="status">{notice}</span>
+        </form>
+      </section>
+      <section className="panel roster-panel" aria-labelledby="roster-heading">
+        <div className="roster-heading">
+          <h2 id="roster-heading">Roster order</h2><span className="badge">{roster.length} {roster.length === 1 ? 'person' : 'people'}</span>
+        </div>
+        {roster.length === 0 ? <div className="roster-empty">
+          <span className="empty-icon"><Icon name="staff" size={22} /></span>
+          <h3>No staff yet</h3><p>Add names to create columns in the matrix.</p>
+        </div> : <ol className="roster-list">
+          {roster.map((person, index) => <li key={person.id}>
+            <span className="row-index">{index + 1}</span>
+            {editing?.id === person.id ? <form className="rename-form" onSubmit={rename}
+              onKeyDown={event => { if (event.key === 'Escape') setEditing(null) }}>
+              <input autoFocus aria-label="New staff name" value={editing.name}
+                onChange={event => setEditing({ ...editing, name: event.target.value })} />
+              <button className="secondary" disabled={!editing.name.trim()}>Save</button>
+              <button className="icon-button" type="button" aria-label="Cancel rename" onClick={() => setEditing(null)}><Icon name="close" /></button>
+            </form> : <>
+              <span className="person-name">{person.name}</span>
+              <button className="icon-button" title="Rename" aria-label={`Rename ${person.name}`} onClick={() => setEditing(person)}><Icon name="edit" size={16} /></button>
+            </>}
+            <button className="icon-button" title="Move up" aria-label={`Move ${person.name} up`}
+              disabled={index === 0} onClick={() => onMove(person.id, -1)}><Icon name="up" size={16} /></button>
+            <button className="icon-button" title="Move down" aria-label={`Move ${person.name} down`}
+              disabled={index === roster.length - 1} onClick={() => onMove(person.id, 1)}><Icon name="down" size={16} /></button>
+          </li>)}
+        </ol>}
+      </section>
+    </div>
+  </>
+}

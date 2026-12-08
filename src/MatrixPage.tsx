@@ -1,0 +1,195 @@
+import { useRef, useState } from 'react'
+import type { DragEvent, PointerEvent } from 'react'
+import { Icon } from './Icon'
+import {
+  dateKey, formatDate, formatTime, getBlocks, getCoverage, labels, rows, scheduleText,
+  shiftDate, stations, type Draft, type Staff, type Tool,
+} from './schedule'
+
+const tools: Tool[] = [...stations, 'lunch', 'clear']
+const dragType = 'application/x-staff-planner-assignment'
+
+type Range = { id: string; first: number; last: number; tool: Tool }
+type Props = {
+  roster: Staff[]
+  date: string
+  draft: Draft
+  onDate: (date: string) => void
+  onAssign: (range: Range) => void
+}
+
+function StaffSchedule({ person, date, draft, onClose }: {
+  person: Staff; date: string; draft: Draft; onClose: () => void
+}) {
+  const blocks = getBlocks(draft[person.id])
+  const text = scheduleText(person, date, blocks)
+  const [copy, setCopy] = useState<{ text: string; success: boolean }>()
+
+  async function copySchedule() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopy({ text, success: true })
+    } catch {
+      setCopy({ text, success: false })
+    }
+  }
+
+  return <aside className="inspector" aria-labelledby="person-heading">
+    <div className="inspector-heading">
+      <div><span className="small-label">Daily schedule</span><h2 id="person-heading">{person.name}</h2></div>
+      <button className="icon-button" aria-label="Close staff schedule" onClick={onClose}><Icon name="close" /></button>
+    </div>
+    <dl className="schedule-span">
+      <div><dt>First start</dt><dd>{blocks.length ? formatTime(blocks[0].start) : '—'}</dd></div>
+      <div><dt>Last end</dt><dd>{blocks.length ? formatTime(blocks[blocks.length - 1].end) : '—'}</dd></div>
+    </dl>
+    {blocks.length ? <ol className="blocks">
+      {blocks.map(block => <li key={block.start}>
+        <span className={`swatch ${block.assignment}`} />
+        <div><strong>{labels[block.assignment].name}</strong><span>{formatTime(block.start)}–{formatTime(block.end)}</span></div>
+      </li>)}
+    </ol> : <p className="muted">No assignments for this date.</p>}
+    <button className="primary copy-button" onClick={copySchedule}>
+      <Icon name={copy?.text === text && copy.success ? 'check' : 'copy'} /> Copy schedule
+    </button>
+    <div className="copy-feedback" role="status">{copy?.text === text && (copy.success ? 'Copied to clipboard.' : 'Select and copy the schedule below.')}</div>
+    {copy?.text === text && !copy.success && <textarea aria-label="Schedule text" readOnly value={text} rows={5} onFocus={event => event.currentTarget.select()} />}
+    <p className="manual-note">Use these times for manual entry in SARS Anywhere.</p>
+  </aside>
+}
+
+export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
+  const [tool, setTool] = useState<Tool>('front')
+  const [selectedId, setSelectedId] = useState<string>()
+  const [preview, setPreview] = useState<Range>()
+  const active = useRef<{ pointer: number; range: Range } | null>(null)
+  const coverage = getCoverage(draft, roster)
+  const selected = roster.find(person => person.id === selectedId)
+
+  function start(event: PointerEvent<HTMLButtonElement>, id: string, row: number) {
+    if (event.button !== 0 || active.current) return
+    const range = { id, first: row, last: row, tool }
+    active.current = { pointer: event.pointerId, range }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setPreview(range)
+  }
+
+  function track(event: PointerEvent<HTMLButtonElement>) {
+    const gesture = active.current
+    if (!gesture || gesture.pointer !== event.pointerId) return
+    const hit = document.elementFromPoint(event.clientX, event.clientY)
+    const row = hit?.closest<HTMLTableRowElement>('tr[data-slot]')
+    if (!row || row.closest('table') !== event.currentTarget.closest('table')) return
+    const last = Number(row.dataset.slot)
+    if (last !== gesture.range.last) {
+      gesture.range = { ...gesture.range, last }
+      setPreview(gesture.range)
+    }
+  }
+
+  function finish(event: PointerEvent<HTMLButtonElement>, commit: boolean) {
+    if (active.current?.pointer !== event.pointerId) return
+    if (commit) {
+      track(event)
+      onAssign(active.current.range)
+    }
+    active.current = null
+    setPreview(undefined)
+  }
+
+  function drop(event: DragEvent, id: string, row: number) {
+    const dropped = event.dataTransfer.getData(dragType)
+    const item = tools.find(candidate => candidate === dropped)
+    if (!item) return
+    event.preventDefault()
+    onAssign({ id, first: row, last: row, tool: item })
+  }
+
+  return <>
+    <div className="page-heading matrix-heading">
+      <div><h1>Schedule matrix</h1><p>Build daily assignments and check station coverage.</p></div>
+      <div className="date-controls" aria-label="Schedule date controls">
+        <button className="icon-button" aria-label="Previous day" onClick={() => onDate(shiftDate(date, -1))}><Icon name="left" /></button>
+        <div className="date-field"><Icon name="brand" /><input type="date" aria-label="Schedule date" value={date}
+          onChange={event => { if (event.target.value) onDate(event.target.value) }} /></div>
+        <button className="icon-button" aria-label="Next day" onClick={() => onDate(shiftDate(date, 1))}><Icon name="right" /></button>
+        <button className="today-button" onClick={() => onDate(dateKey())}>Today</button>
+      </div>
+    </div>
+    <section className="panel workspace" aria-label="Schedule workspace">
+      <div className="workspace-top"><h2>{formatDate(date)}</h2><span>8:00 AM–6:00 PM <span aria-hidden="true">·</span> 30-minute slots</span></div>
+      <div className="palette-bar">
+        <div className="palette" role="group" aria-label="Assignment tools">
+          <span className="small-label">Assign</span>
+          {tools.map(item => <button type="button" className={`tool ${item}`} key={item} aria-pressed={tool === item}
+            draggable onClick={() => setTool(item)} onDragStart={event => {
+              event.dataTransfer.setData(dragType, item)
+              event.dataTransfer.effectAllowed = 'copy'
+              setTool(item)
+            }}>
+            {item === 'clear' ? <Icon name="clear" size={15} /> : <span className={`swatch ${item}`} />}{labels[item].name}
+          </button>)}
+        </div>
+        <span className="palette-hint">Click a slot or drag vertically to fill a range.</span>
+      </div>
+      <div className={`workspace-body${selected ? ' with-inspector' : ''}`}>
+        <div className="grid-scroll" tabIndex={0} role="region" aria-label="Scrollable schedule matrix">
+          <table className="matrix" aria-label="Daily schedule and station coverage"
+            style={{ minWidth: 84 + Math.max(roster.length, 1) * 110 + stations.length * 76 }}>
+            <colgroup><col className="time-col" />
+              {roster.length ? roster.map(person => <col key={person.id} />) : <col />}
+              {stations.map(station => <col className="coverage-col" key={station} />)}
+            </colgroup>
+            <thead><tr>
+              <th scope="col" className="time-cell">Time</th>
+              {roster.length ? roster.map(person => <th scope="col" className="staff-head" key={person.id}>
+                <button aria-pressed={selectedId === person.id} title={`View ${person.name}’s schedule`}
+                  onClick={() => setSelectedId(current => current === person.id ? undefined : person.id)}>{person.name}</button>
+              </th>) : <th scope="col" className="empty-head">Staff assignments</th>}
+              {stations.map(station => <th scope="col" key={station} className={`coverage-cell cov-${station}`}>
+                <span className={`swatch ${station}`} />{labels[station].name}
+              </th>)}
+            </tr></thead>
+            <tbody>{rows.map(row => <tr key={row} data-slot={row}>
+              <th scope="row" className="time-cell">{formatTime(row)}</th>
+              {roster.length ? roster.map(person => {
+                const assignment = draft[person.id]?.[row]
+                const inRange = preview?.id === person.id && row >= Math.min(preview.first, preview.last) && row <= Math.max(preview.first, preview.last)
+                const shown = inRange ? preview.tool : assignment
+                return <td key={person.id} className={selectedId === person.id ? 'selected-column' : undefined}>
+                  <button className={`slot ${shown ?? 'blank'}${inRange ? ' range-preview' : ''}`}
+                    aria-label={`${person.name}, ${formatTime(row)}, ${assignment ? labels[assignment].name : 'Unassigned'}`}
+                    onPointerDown={event => start(event, person.id, row)} onPointerMove={track}
+                    onPointerUp={event => finish(event, true)} onPointerCancel={event => finish(event, false)}
+                    onLostPointerCapture={event => finish(event, false)}
+                    onClick={event => { if (event.detail === 0) onAssign({ id: person.id, first: row, last: row, tool }) }}
+                    onDragOver={event => {
+                      if (!event.dataTransfer.types.includes(dragType)) return
+                      event.preventDefault()
+                      event.dataTransfer.dropEffect = 'copy'
+                    }} onDrop={event => drop(event, person.id, row)}>
+                    {shown && labels[shown].short}
+                  </button>
+                </td>
+              }) : row === 0 && <td rowSpan={rows.length} className="matrix-empty">
+                <div><span className="empty-icon"><Icon name="staff" size={22} /></span>
+                  <h3>Add your staff to get started</h3>
+                  <p>Each person gets a column in roster order.</p>
+                  <a className="primary" href="/staff">Go to Staff <Icon name="right" size={16} /></a>
+                </div>
+              </td>}
+              {stations.map(station => <td key={station} className={`coverage-cell cov-${station}${coverage[row][station] === 0 ? ' gap' : ''}`}>
+                {coverage[row][station]}
+              </td>)}
+            </tr>)}</tbody>
+          </table>
+        </div>
+        {selected && <StaffSchedule key={`${date}-${selected.id}`} person={selected} date={date} draft={draft} onClose={() => setSelectedId(undefined)} />}
+      </div>
+      <div className="workspace-footer">
+        <span><span className="gap-key">0</span> No coverage</span>
+        <span><Icon name="info" size={15} /> Select a staff header to view exact times.</span>
+      </div>
+    </section>
+  </>
+}

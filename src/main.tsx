@@ -1,0 +1,69 @@
+import { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { Icon } from './Icon'
+import { MatrixPage } from './MatrixPage'
+import { StaffPage } from './StaffPage'
+import { applyRange, dateKey, moveStaff, type Drafts, type Staff } from './schedule'
+import './styles.css'
+
+type Planner = { roster: Staff[]; drafts: Drafts; date: string }
+const storageKey = 'staff-planner.v1'
+
+function loadPlanner(): Planner {
+  const defaults: Planner = { roster: [], drafts: {}, date: dateKey() }
+  try {
+    const saved = localStorage.getItem(storageKey)
+    if (saved) return { ...defaults, ...JSON.parse(saved) }
+  } catch {
+    // A fresh planner is usable even if browser storage is unavailable.
+  }
+  return defaults
+}
+
+function App() {
+  const [planner, setPlanner] = useState(loadPlanner)
+  const [saved, setSaved] = useState(true)
+  const { roster, drafts, date } = planner
+  const isStaffPage = location.pathname.replace(/\/$/, '') === '/staff'
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(planner))
+      setSaved(true)
+    } catch {
+      setSaved(false)
+    }
+  }, [planner])
+
+  return <>
+    <header className="app-header">
+      <div className="header-inner">
+        <a href="/" className="brand"><span className="brand-icon"><Icon name="brand" size={21} /></span> Staff Planner</a>
+        <nav aria-label="Main navigation">
+          <a href="/" aria-current={!isStaffPage ? 'page' : undefined}><Icon name="matrix" /> Matrix</a>
+          <a href="/staff" aria-current={isStaffPage ? 'page' : undefined}><Icon name="staff" /> Staff</a>
+        </nav>
+        <div className={`save-status${saved ? '' : ' save-error'}`} role="status"><span />{saved ? 'Saved on this browser' : 'Browser storage unavailable'}</div>
+      </div>
+    </header>
+    <main>
+      {isStaffPage ? <StaffPage roster={roster}
+        onAdd={names => {
+          const additions = names.map(name => ({ id: crypto.randomUUID(), name }))
+          setPlanner(current => ({ ...current, roster: [...current.roster, ...additions] }))
+        }}
+        onRename={(id, name) => setPlanner(current => ({
+          ...current, roster: current.roster.map(person => person.id === id ? { ...person, name } : person),
+        }))}
+        onMove={(id, direction) => setPlanner(current => ({ ...current, roster: moveStaff(current.roster, id, direction) }))}
+      /> : <MatrixPage roster={roster} date={date} draft={drafts[date] ?? {}}
+        onDate={newDate => setPlanner(current => ({ ...current, date: newDate }))}
+        onAssign={({ id, first, last, tool }) => setPlanner(current => ({
+          ...current, drafts: { ...current.drafts, [date]: applyRange(current.drafts[date] ?? {}, id, first, last, tool) },
+        }))}
+      />}
+    </main>
+  </>
+}
+
+createRoot(document.getElementById('root')!).render(<App />)
