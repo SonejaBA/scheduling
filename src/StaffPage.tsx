@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { parseNames, type Staff } from './schedule'
 
@@ -8,14 +8,22 @@ type Props = {
   onAdd: (names: string[]) => void
   onRename: (id: string, name: string) => void
   onMove: (id: string, direction: -1 | 1) => void
-  onRemove: (person: Staff) => boolean
+  onRemove: (id: string) => void
 }
 
 export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) {
   const [input, setInput] = useState('')
   const [editing, setEditing] = useState<Staff | null>(null)
   const [notice, setNotice] = useState('')
+  const [pendingRemoval, setPendingRemoval] = useState<Staff | null>(null)
+  const confirmation = useRef<HTMLDialogElement>(null)
+  const rosterHeading = useRef<HTMLHeadingElement>(null)
   const names = parseNames(input)
+
+  useLayoutEffect(() => {
+    const dialog = confirmation.current
+    if (pendingRemoval && dialog && !dialog.open) dialog.showModal()
+  }, [pendingRemoval])
 
   function add(event: FormEvent) {
     event.preventDefault()
@@ -33,10 +41,13 @@ export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) 
     setNotice('Name updated.')
   }
 
-  function remove(person: Staff) {
-    if (!onRemove(person)) return
-    if (editing?.id === person.id) setEditing(null)
-    setNotice(`${person.name} removed.`)
+  function confirmRemoval() {
+    if (!pendingRemoval) return
+    confirmation.current?.close()
+    onRemove(pendingRemoval.id)
+    if (editing?.id === pendingRemoval.id) setEditing(null)
+    setNotice(`${pendingRemoval.name} removed.`)
+    rosterHeading.current?.focus()
   }
 
   return <>
@@ -58,7 +69,7 @@ export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) 
       </section>
       <section className="panel roster-panel" aria-labelledby="roster-heading">
         <div className="roster-heading">
-          <h2 id="roster-heading">Roster order</h2><span className="badge">{roster.length} {roster.length === 1 ? 'person' : 'people'}</span>
+          <h2 id="roster-heading" ref={rosterHeading} tabIndex={-1}>Roster order</h2><span className="badge">{roster.length} {roster.length === 1 ? 'person' : 'people'}</span>
         </div>
         {roster.length === 0 ? <div className="roster-empty">
           <span className="empty-icon"><Users size={22} aria-hidden="true" /></span>
@@ -81,10 +92,20 @@ export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) 
             <button className="icon-button" title="Move down" aria-label={`Move ${person.name} down`}
               disabled={index === roster.length - 1} onClick={() => onMove(person.id, 1)}><ArrowDown size={16} aria-hidden="true" /></button>
             <button className="icon-button remove-staff" title="Remove staff member" aria-label={`Remove ${person.name}`}
-              onClick={() => remove(person)}><Trash2 size={16} aria-hidden="true" /></button>
+              onClick={() => setPendingRemoval(person)}><Trash2 size={16} aria-hidden="true" /></button>
           </li>)}
         </ol>}
       </section>
     </div>
+    <dialog className="panel delete-dialog" ref={confirmation} role="alertdialog"
+      aria-labelledby="delete-staff-heading" aria-describedby="delete-staff-description"
+      onClose={() => setPendingRemoval(null)}>
+      <h2 id="delete-staff-heading">Delete {pendingRemoval?.name}?</h2>
+      <p id="delete-staff-description">This removes the staff member from the roster and Matrix and deletes their saved assignments across all dates.</p>
+      <div className="delete-dialog-actions">
+        <button type="button" className="secondary" onClick={() => confirmation.current?.close()}>Cancel</button>
+        <button type="button" className="primary delete-confirm" onClick={confirmRemoval}>Delete staff member</button>
+      </div>
+    </dialog>
   </>
 }

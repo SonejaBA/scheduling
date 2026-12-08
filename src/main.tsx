@@ -35,21 +35,17 @@ function App() {
     }
   }, [planner])
 
-  function removeStaff(person: Staff) {
-    const hasAssignments = Object.values(drafts).some(draft => draft[person.id]?.some(Boolean))
-    if (hasAssignments && !window.confirm(`Remove ${person.name} and their assignments from all schedule dates?`)) return false
-
+  function removeStaff(id: string) {
     setPlanner(current => ({
       ...current,
-      roster: current.roster.filter(member => member.id !== person.id),
+      roster: current.roster.filter(member => member.id !== id),
       drafts: Object.fromEntries(Object.entries(current.drafts).map(([key, draft]) => {
-        if (!Object.hasOwn(draft, person.id)) return [key, draft]
+        if (!Object.hasOwn(draft, id)) return [key, draft]
         const remaining = { ...draft }
-        delete remaining[person.id]
+        delete remaining[id]
         return [key, remaining]
       })),
     }))
-    return true
   }
 
   return <>
