@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Eraser, Info, Users, X } from 'lucide-react'
-import { useRef, useState } from 'react'
-import type { DragEvent, PointerEvent } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, DragEvent, PointerEvent } from 'react'
 import {
   dateKey, formatDate, formatTime, getBlocks, getCoverage, labels, rows, scheduleText,
   shiftDate, stations, type Draft, type Staff, type Tool,
@@ -64,8 +64,19 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
   const [selectedId, setSelectedId] = useState<string>()
   const [preview, setPreview] = useState<Range>()
   const active = useRef<{ pointer: number; range: Range } | null>(null)
+  const scrollport = useRef<HTMLDivElement>(null)
   const coverage = getCoverage(draft, roster)
   const selected = roster.find(person => person.id === selectedId)
+
+  useLayoutEffect(() => {
+    const grid = scrollport.current
+    if (!grid) return
+    const observer = new ResizeObserver(([entry]) => {
+      grid.style.setProperty('--grid-height', `${entry.contentRect.height}px`)
+    })
+    observer.observe(grid)
+    return () => observer.disconnect()
+  }, [])
 
   function start(event: PointerEvent<HTMLButtonElement>, id: string, row: number) {
     if (event.button !== 0 || active.current) return
@@ -106,37 +117,37 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
     onAssign({ id, first: row, last: row, tool: item })
   }
 
-  return <>
-    <div className="page-heading matrix-heading">
-      <div><h1>Schedule matrix</h1><p>Build daily assignments and check station coverage.</p></div>
-      <div className="date-controls" aria-label="Schedule date controls">
-        <button className="icon-button" aria-label="Previous day" onClick={() => onDate(shiftDate(date, -1))}><ChevronLeft size={18} aria-hidden="true" /></button>
-        <div className="date-field"><CalendarDays size={18} aria-hidden="true" /><input type="date" aria-label="Schedule date" value={date}
-          onChange={event => { if (event.target.value) onDate(event.target.value) }} /></div>
-        <button className="icon-button" aria-label="Next day" onClick={() => onDate(shiftDate(date, 1))}><ChevronRight size={18} aria-hidden="true" /></button>
-        <button className="today-button" onClick={() => onDate(dateKey())}>Today</button>
-      </div>
-    </div>
+  return <div className="matrix-page">
     <section className="panel workspace" aria-label="Schedule workspace">
-      <div className="workspace-top"><h2>{formatDate(date)}</h2><span>8:00 AM–6:00 PM <span aria-hidden="true">·</span> 30-minute slots</span></div>
-      <div className="palette-bar">
-        <div className="palette" role="group" aria-label="Assignment tools">
-          <span className="small-label">Assign</span>
-          {tools.map(item => <button type="button" className={`tool ${item}`} key={item} aria-pressed={tool === item}
-            draggable onClick={() => setTool(item)} onDragStart={event => {
-              event.dataTransfer.setData(dragType, item)
-              event.dataTransfer.effectAllowed = 'copy'
-              setTool(item)
-            }}>
-            {item === 'clear' ? <Eraser size={15} aria-hidden="true" /> : <span className={`swatch ${item}`} />}{labels[item].name}
-          </button>)}
+      <div className="matrix-toolbar">
+        <div className="matrix-heading"><h1>Schedule matrix</h1><p>{formatDate(date)}</p></div>
+        <div className="matrix-controls">
+          <div className="date-controls" role="group" aria-label="Schedule date controls">
+            <button className="icon-button" aria-label="Previous day" onClick={() => onDate(shiftDate(date, -1))}><ChevronLeft size={18} aria-hidden="true" /></button>
+            <div className="date-field"><CalendarDays size={18} aria-hidden="true" /><input type="date" aria-label="Schedule date" value={date}
+              onChange={event => { if (event.target.value) onDate(event.target.value) }} /></div>
+            <button className="icon-button" aria-label="Next day" onClick={() => onDate(shiftDate(date, 1))}><ChevronRight size={18} aria-hidden="true" /></button>
+            <button className="today-button" onClick={() => onDate(dateKey())}>Today</button>
+          </div>
+          <div className="palette" role="group" aria-label="Assignment tools">
+            <span className="small-label">Assign</span>
+            {tools.map(item => <button type="button" className={`tool ${item}`} key={item} aria-pressed={tool === item}
+              draggable onClick={() => setTool(item)} onDragStart={event => {
+                event.dataTransfer.setData(dragType, item)
+                event.dataTransfer.effectAllowed = 'copy'
+                setTool(item)
+              }}>
+              {item === 'clear' ? <Eraser size={15} aria-hidden="true" /> : <span className={`swatch ${item}`} />}{labels[item].name}
+            </button>)}
+          </div>
         </div>
-        <span className="palette-hint">Click a slot or drag vertically to fill a range.</span>
       </div>
       <div className={`workspace-body${selected ? ' with-inspector' : ''}`}>
-        <div className="grid-scroll" tabIndex={0} role="region" aria-label="Scrollable schedule matrix">
-          <table className="matrix" aria-label="Daily schedule and station coverage"
-            style={{ minWidth: 84 + Math.max(roster.length, 1) * 110 + stations.length * 76 }}>
+        <div className="grid-scroll" ref={scrollport} tabIndex={0} role="region" aria-label="Scrollable schedule matrix">
+          <table className="matrix" aria-label="Daily schedule and station coverage" style={{
+            '--slot-count': rows.length,
+            '--staff-count': Math.max(roster.length, 1),
+          } as CSSProperties}>
             <colgroup><col className="time-col" />
               {roster.length ? roster.map(person => <col key={person.id} />) : <col />}
               {stations.map(station => <col className="coverage-col" key={station} />)}
@@ -188,9 +199,9 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
         {selected && <StaffSchedule key={`${date}-${selected.id}`} person={selected} date={date} draft={draft} onClose={() => setSelectedId(undefined)} />}
       </div>
       <div className="workspace-footer">
-        <span><span className="gap-key">0</span> No coverage</span>
-        <span><Info size={15} aria-hidden="true" /> Select a staff header to view exact times.</span>
+        <span><span className="gap-key">0</span> No coverage <span aria-hidden="true">·</span> {formatTime(0)}–{formatTime(rows.length)}</span>
+        <span><Info size={15} aria-hidden="true" /> Drag vertically to fill a range. Select a staff header for exact times.</span>
       </div>
     </section>
-  </>
+  </div>
 }
