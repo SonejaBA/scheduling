@@ -134,9 +134,10 @@ main:has(> :is(.matrix-page, .master-page)) { display: flex; flex: 1; min-height
 .matrix .cov-front.gap { border-left-color: #c7c0d0; }
 .matrix tbody tr:nth-child(even) { background: #fdfcfe; }
 .matrix .selected-column { background: #f7f1fc; }
-.slot { display: block; width: 94%; height: calc(var(--slot-height) - 3px); margin: 1px auto; padding: 0 min(3px, 4%); border: 1px solid transparent; border-radius: 4px; background: var(--fill, transparent); color: var(--ink, #655975); font-size: 11px; font-weight: 750; overflow: hidden; white-space: nowrap; user-select: none; touch-action: none; }
-.slot:hover, .slot:focus-visible { border-color: #8b72ad; }
-.slot.range-preview { border: 1px dashed var(--ink, #805898); }
+.slot { display: block; width: 100%; height: calc(var(--slot-height) - 1px); margin: 0; padding: 0 min(3px, 4%); border: 0; border-radius: 0; background: var(--fill, transparent); color: var(--ink, #655975); font-size: 11px; font-weight: 750; overflow: hidden; white-space: nowrap; user-select: none; touch-action: none; }
+.slot:hover { outline: 1px solid #8b72ad; outline-offset: -1px; }
+.slot.range-preview { outline: 1px dashed var(--ink, #805898); outline-offset: -1px; }
+.slot:focus-visible { outline: 2px solid #825ac1; outline-offset: -2px; }
 .slot.range-preview.clear { background: repeating-linear-gradient(135deg, #f0e8f6 0 4px, #fbf7fd 4px 8px); }
 .matrix-empty { vertical-align: top; text-align: center; background: #fcfbfe; }
 .matrix-empty > div { padding: 38px 10px; }
