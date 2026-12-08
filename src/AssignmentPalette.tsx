@@ -35,6 +35,7 @@ export function AssignmentPalette({ active, onSelect }: {
     {stations.map(station => {
       const name = stationNames[station]
       const options = variants[station]
+      const defaultAssignment = options[0]
       const selected = options.includes(active)
       const detail = selected ? assignments[active].name.slice(name.length).trim() : ''
       const menuId = `variants-${station}`
@@ -48,21 +49,25 @@ export function AssignmentPalette({ active, onSelect }: {
         }}
         onKeyDown={event => {
           if (event.key !== 'Escape' || open !== station) return
-          event.currentTarget.querySelector('button')?.focus()
+          event.currentTarget.querySelector<HTMLButtonElement>('.variant-toggle')?.focus()
           setOpen(undefined)
         }}>
-        <button type="button" className="tool" aria-label={name} aria-expanded={open === station}
-          aria-controls={menuId} aria-describedby={detail ? `active-${station}` : undefined} data-selected={selected}
-          draggable onClick={() => setOpen(station)} onDragStart={event => startDrag(event, selected ? active : options[0])} onDragEnd={endDrag}>
+        <button type="button" className="tool" aria-label={name} aria-pressed={active === defaultAssignment}
+          aria-describedby={detail ? `active-${station}` : undefined} data-selected={selected}
+          draggable onClick={() => { onSelect(defaultAssignment); setOpen(undefined) }}
+          onDragStart={event => startDrag(event, selected ? active : defaultAssignment)} onDragEnd={endDrag}>
           <span className={`swatch ${selected ? active : station}`} />{name}
           {detail && <> <span className="variant-tag" id={`active-${station}`}>{detail}</span></>}
+        </button>
+        <button type="button" className="variant-toggle" aria-label={`Show ${name} variants`} aria-expanded={open === station}
+          aria-controls={menuId} onClick={() => setOpen(station)}>
           <ChevronDown size={12} aria-hidden="true" />
         </button>
         <div className="station-options" id={menuId} role="group" aria-label={`${name} variants`} hidden={open !== station}>
           {options.map(item => <button type="button" key={item} className="variant" aria-pressed={active === item}
             draggable onDragStart={event => startDrag(event, item)} onDragEnd={endDrag}
             onClick={event => {
-              if (event.detail === 0) event.currentTarget.closest('.station-tool')?.querySelector('button')?.focus()
+              if (event.detail === 0) event.currentTarget.closest('.station-tool')?.querySelector<HTMLButtonElement>('.variant-toggle')?.focus()
               onSelect(item)
               setOpen(undefined)
             }}>
