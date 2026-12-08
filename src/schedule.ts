@@ -23,7 +23,19 @@ export type Tool = Assignment | 'clear'
 export type Staff = { id: string; name: string }
 export type Slots = (Assignment | null)[]
 export type Draft = Record<string, Slots>
-export type Drafts = Record<string, Draft>
+type SlotOverrides = Partial<Record<number, Assignment | null>>
+type DailyDraft = Record<string, SlotOverrides>
+export type Drafts = Record<string, DailyDraft>
+
+export const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'] as const
+export type Weekday = typeof weekdays[number]
+export type MasterSchedule = {
+  createdDate: string
+  startDate: string
+  endDate: string
+  days: Partial<Record<Weekday, Slots>>
+}
+export type MasterSchedules = Record<string, MasterSchedule>
 
 export const slotCount = 20
 export const rows = Array.from({ length: slotCount }, (_, row) => row)
@@ -70,6 +82,38 @@ export function applyRange(draft: Draft, id: string, first: number, last: number
     ...draft,
     [id]: rows.map(row => row >= start && row <= end ? value : draft[id]?.[row] ?? null),
   }
+}
+
+export function normalizeDrafts(saved: Record<string, Record<string, Slots | SlotOverrides>> = {}): Drafts {
+  return Object.fromEntries(Object.entries(saved).map(([date, draft]) => [date,
+    Object.fromEntries(Object.entries(draft).map(([id, slots]) => [id,
+      // Older drafts stored null for untouched and cleared cells alike.
+      Array.isArray(slots) ? Object.fromEntries(slots.flatMap((slot, row) => slot ? [[row, slot]] : [])) : slots,
+    ])),
+  ]))
+}
+
+export function applyDailyRange(draft: DailyDraft, id: string, first: number, last: number, tool: Tool): DailyDraft {
+  const slots = { ...draft[id] }
+  for (const row of rows.slice(Math.min(first, last), Math.max(first, last) + 1)) {
+    slots[row] = tool === 'clear' ? null : tool
+  }
+  return { ...draft, [id]: slots }
+}
+
+export function getDailySchedule(date: string, roster: Staff[], masters: MasterSchedules, draft: DailyDraft): Draft {
+  const weekday = weekdays[new Date(`${date}T12:00:00`).getDay() - 1]
+  return Object.fromEntries(roster.map(({ id }) => {
+    const master = masters[id]
+    const recurring = weekday && master && date >= master.startDate && (!master.endDate || date <= master.endDate)
+      ? master.days[weekday]
+      : undefined
+    const overrides = draft[id]
+    return [id, rows.map(row => {
+      const override = overrides?.[row]
+      return override === undefined ? recurring?.[row] ?? null : override
+    })]
+  }))
 }
 
 export function getCoverage(draft: Draft, roster: Staff[]) {

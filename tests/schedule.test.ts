@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyRange, formatTime, getBlocks, getCoverage, moveStaff, parseNames, rows, scheduleText, shiftDate } from '../src/schedule.ts'
+import { applyDailyRange, applyRange, formatTime, getBlocks, getCoverage, getDailySchedule, moveStaff, normalizeDrafts, parseNames, rows, scheduleText, shiftDate, type MasterSchedules } from '../src/schedule.ts'
 
 const roster = [
   { id: 'four', name: 'Staff 4' },
@@ -69,4 +69,37 @@ test('the final slot starts at 5:30 PM and ends at 6:00 PM', () => {
   assert.equal(formatTime(block.start), '5:30 PM')
   assert.equal(formatTime(block.end), '6:00 PM')
   assert.equal(shiftDate('2026-12-31', 1), '2027-01-01')
+})
+
+test('master schedules apply by weekday and staff within their own inclusive date ranges', () => {
+  const masters: MasterSchedules = {
+    four: { createdDate: '2026-12-07', startDate: '2026-12-07', endDate: '2026-12-11', days: { Monday: ['front-2'], Friday: ['front-1'] } },
+    seven: { createdDate: '2026-12-08', startDate: '2026-12-08', endDate: '', days: { Monday: ['lab'], Tuesday: ['lab-training'] } },
+  }
+  const schedule = (date: string) => getDailySchedule(date, roster, masters, {})
+  assert.equal(schedule('2026-11-30').four[0], null)
+  assert.equal(schedule('2026-12-07').four[0], 'front-2')
+  assert.equal(schedule('2026-12-07').seven[0], null)
+  assert.equal(schedule('2026-12-08').four[0], null)
+  assert.equal(schedule('2026-12-08').seven[0], 'lab-training')
+  assert.equal(schedule('2026-12-11').four[0], 'front-1')
+  assert.equal(schedule('2026-12-12').four[0], null)
+  assert.equal(schedule('2026-12-14').four[0], null)
+  assert.equal(schedule('2027-01-04').seven[0], 'lab')
+})
+
+test('daily assignments and intentional clears override a master, while old draft blanks can inherit', () => {
+  const date = '2026-12-07'
+  const masters: MasterSchedules = {
+    four: { createdDate: date, startDate: date, endDate: '', days: { Monday: ['front-1', 'front-1', 'front-1'] } },
+  }
+  const old = normalizeDrafts({ [date]: { four: ['lobby', null, null] } })
+  assert.deepEqual(getDailySchedule(date, roster, masters, old[date]).four.slice(0, 3), ['lobby', 'front-1', 'front-1'])
+  const cleared = applyDailyRange(old[date], 'four', 1, 1, 'clear')
+  const updated = applyDailyRange(cleared, 'four', 2, 2, 'lab-training')
+  const restored = normalizeDrafts(JSON.parse(JSON.stringify({ [date]: updated })))
+  const final = getDailySchedule(date, roster, masters, restored[date])
+  assert.deepEqual(final.four.slice(0, 3), ['lobby', null, 'lab-training'])
+  assert.deepEqual(getCoverage(final, roster)[1], { front: 0, lab: 0, lobby: 0 })
+  assert.equal(getDailySchedule('2026-12-14', roster, masters, {}).four[1], 'front-1')
 })

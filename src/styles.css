@@ -193,6 +193,23 @@ textarea::placeholder { color: #777081; }
 .rename-form { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
 .rename-form input { flex: 1; width: 0; min-width: 0; }
 
+.master-page { max-width: 1080px; }
+.back-link { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 8px; color: var(--accent); font-size: 13px; font-weight: 650; }
+.back-link:hover { text-decoration: underline; }
+.master-dates { margin-bottom: 14px; padding: 14px 16px; }
+.master-date-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
+.master-date-fields > div { margin-right: auto; }
+.master-date-fields .field-note { margin-bottom: 0; }
+.master-date-fields label { display: grid; gap: 4px; font-size: 12px; font-weight: 650; }
+.master-date-fields input { min-height: 35px; padding: 4px 7px; color: inherit; border: 1px solid #dbd2e6; border-radius: 7px; }
+.master-notice, .master-error { margin-top: 8px; font-size: 12px; }
+.master-notice { color: var(--muted); }
+.master-error { color: #a13136; }
+.master-workspace .matrix-toolbar { padding-block: 8px; }
+.master-grid { --min-slot-height: 25px; }
+.master-grid thead th { overflow-wrap: anywhere; }
+.master-grid .slot { text-overflow: ellipsis; }
+
 @media (min-width: 1050px) {
   .workspace-body.with-inspector { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 245px; }
   .inspector { border-top: 0; border-left: 1px solid var(--line); }
