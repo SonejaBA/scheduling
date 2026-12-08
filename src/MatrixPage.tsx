@@ -1,12 +1,12 @@
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Eraser, Info, Users, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Info, Users, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, PointerEvent } from 'react'
 import {
   dateKey, formatDate, formatTime, getBlocks, getCoverage, labels, rows, scheduleText,
-  shiftDate, stations, type Draft, type Staff, type Tool,
+  shiftDate, stations, type Assignment, type Draft, type Staff, type Tool,
 } from './schedule'
 
-const tools: Tool[] = [...stations, 'lunch', 'clear']
+const palette: Assignment[] = [...stations, 'lunch']
 const dragType = 'application/x-staff-planner-assignment'
 
 type Range = { id: string; first: number; last: number; tool: Tool }
@@ -60,10 +60,10 @@ function StaffSchedule({ person, date, draft, onClose }: {
 }
 
 export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
-  const [tool, setTool] = useState<Tool>('front')
+  const [tool, setTool] = useState<Assignment>('front')
   const [selectedId, setSelectedId] = useState<string>()
   const [preview, setPreview] = useState<Range>()
-  const active = useRef<{ pointer: number; range: Range } | null>(null)
+  const active = useRef<{ pointer: number; button: number; range: Range } | null>(null)
   const scrollport = useRef<HTMLDivElement>(null)
   const coverage = getCoverage(draft, roster)
   const selected = roster.find(person => person.id === selectedId)
@@ -78,15 +78,15 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
     return () => observer.disconnect()
   }, [])
 
-  function start(event: PointerEvent<HTMLButtonElement>, id: string, row: number) {
-    if (event.button !== 0 || active.current) return
-    const range = { id, first: row, last: row, tool }
-    active.current = { pointer: event.pointerId, range }
+  function start(event: PointerEvent<HTMLTableCellElement>, id: string, row: number) {
+    if ((event.button !== 0 && event.button !== 2) || active.current) return
+    const range: Range = { id, first: row, last: row, tool: event.button === 2 ? 'clear' : tool }
+    active.current = { pointer: event.pointerId, button: event.button, range }
     event.currentTarget.setPointerCapture(event.pointerId)
     setPreview(range)
   }
 
-  function track(event: PointerEvent<HTMLButtonElement>) {
+  function track(event: PointerEvent<HTMLTableCellElement>) {
     const gesture = active.current
     if (!gesture || gesture.pointer !== event.pointerId) return
     const hit = document.elementFromPoint(event.clientX, event.clientY)
@@ -99,11 +99,15 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
     }
   }
 
-  function finish(event: PointerEvent<HTMLButtonElement>, commit: boolean) {
-    if (active.current?.pointer !== event.pointerId) return
-    if (commit) {
+  function finish(event: PointerEvent<HTMLTableCellElement>, commit: boolean) {
+    const gesture = active.current
+    if (gesture?.pointer !== event.pointerId) return
+    if (commit && event.button === gesture.button) {
       track(event)
-      onAssign(active.current.range)
+      const range = gesture.range
+      const first = Math.min(range.first, range.last)
+      const last = Math.max(range.first, range.last)
+      if (range.tool !== 'clear' || draft[range.id]?.slice(first, last + 1).some(Boolean)) onAssign(range)
     }
     active.current = null
     setPreview(undefined)
@@ -111,7 +115,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
 
   function drop(event: DragEvent, id: string, row: number) {
     const dropped = event.dataTransfer.getData(dragType)
-    const item = tools.find(candidate => candidate === dropped)
+    const item = palette.find(candidate => candidate === dropped)
     if (!item) return
     event.preventDefault()
     onAssign({ id, first: row, last: row, tool: item })
@@ -131,13 +135,13 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
           </div>
           <div className="palette" role="group" aria-label="Assignment tools">
             <span className="small-label">Assign</span>
-            {tools.map(item => <button type="button" className={`tool ${item}`} key={item} aria-pressed={tool === item}
+            {palette.map(item => <button type="button" className={`tool ${item}`} key={item} aria-pressed={tool === item}
               draggable onClick={() => setTool(item)} onDragStart={event => {
                 event.dataTransfer.setData(dragType, item)
                 event.dataTransfer.effectAllowed = 'copy'
                 setTool(item)
               }}>
-              {item === 'clear' ? <Eraser size={15} aria-hidden="true" /> : <span className={`swatch ${item}`} />}{labels[item].name}
+              <span className={`swatch ${item}`} />{labels[item].name}
             </button>)}
           </div>
         </div>
@@ -168,13 +172,19 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                 const assignment = draft[person.id]?.[row]
                 const inRange = preview?.id === person.id && row >= Math.min(preview.first, preview.last) && row <= Math.max(preview.first, preview.last)
                 const shown = inRange ? preview.tool : assignment
-                return <td key={person.id} className={selectedId === person.id ? 'selected-column' : undefined}>
+                return <td key={person.id} className={selectedId === person.id ? 'selected-column' : undefined}
+                  onPointerDown={event => start(event, person.id, row)} onPointerMove={track}
+                  onPointerUp={event => finish(event, true)} onPointerCancel={event => finish(event, false)}
+                  onLostPointerCapture={event => finish(event, false)}
+                  onContextMenu={event => {
+                    event.preventDefault()
+                    if (event.button === 0 && !active.current && assignment) {
+                      onAssign({ id: person.id, first: row, last: row, tool: 'clear' })
+                    }
+                  }}>
                   <button className={`slot ${shown ?? 'blank'}${inRange ? ' range-preview' : ''}`}
                     aria-label={`${person.name}, ${formatTime(row)}, ${assignment ? labels[assignment].name : 'Unassigned'}`}
-                    onPointerDown={event => start(event, person.id, row)} onPointerMove={track}
-                    onPointerUp={event => finish(event, true)} onPointerCancel={event => finish(event, false)}
-                    onLostPointerCapture={event => finish(event, false)}
-                    onClick={event => { if (event.detail === 0) onAssign({ id: person.id, first: row, last: row, tool }) }}
+                    onClick={event => { if (event.button === 0 && event.detail === 0) onAssign({ id: person.id, first: row, last: row, tool }) }}
                     onDragOver={event => {
                       if (!event.dataTransfer.types.includes(dragType)) return
                       event.preventDefault()
@@ -200,7 +210,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
       </div>
       <div className="workspace-footer">
         <span><span className="gap-key">0</span> No coverage <span aria-hidden="true">·</span> {formatTime(0)}–{formatTime(rows.length)}</span>
-        <span><Info size={15} aria-hidden="true" /> Drag vertically to fill a range. Select a staff header for exact times.</span>
+        <span><Info size={15} aria-hidden="true" /> Drag to assign. Right-click or right-drag to clear. Select a staff header for exact times.</span>
       </div>
     </section>
   </div>
