@@ -102,7 +102,7 @@ main:has(> :is(.matrix-page, .master-page)) { display: flex; flex: 1; min-height
 .lab { --fill: #d9f1ed; --ink: #12584e; --dot: #348e7f; }
 .lab-training { --fill: #B6D7A8; --ink: #214021; --dot: var(--fill); }
 .lobby { --fill: #6E9816; --ink: #172007; --dot: var(--fill); }
-.lobby-training { --fill: #E3E66B; --ink: #303807; --dot: var(--fill); }
+.lobby-training { --fill: #E2FFC2; --ink: #303807; --dot: var(--fill); }
 .lunch { --fill: #0381FF; --ink: #06182e; --dot: var(--fill); }
 [class~="10-61"] { --fill: #CFFFFF; --ink: #1b3f47; --dot: var(--fill); }
 .swatch { width: 8px; height: 8px; flex: 0 0 auto; display: inline-block; border-radius: 3px; border: 1px solid #28213533; background: var(--dot); }
