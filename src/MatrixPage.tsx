@@ -61,20 +61,37 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
   const [tool, setTool] = useState<Assignment>('front-1')
   const [selectedId, setSelectedId] = useState<string>()
   const [preview, setPreview] = useState<Range>()
+  const [visibleLabels, setVisibleLabels] = useState<ReadonlySet<string>>(new Set())
   const active = useRef<{ pointer: number; button: number; range: Range } | null>(null)
   const scrollport = useRef<HTMLDivElement>(null)
+  const firstSlot = useRef<HTMLButtonElement>(null)
+  const firstStaffId = roster[0]?.id
   const coverage = getCoverage(draft, roster)
   const selected = roster.find(person => person.id === selectedId)
 
   useLayoutEffect(() => {
     const grid = scrollport.current
     if (!grid) return
-    const observer = new ResizeObserver(([entry]) => {
-      grid.style.setProperty('--grid-height', `${entry.contentRect.height}px`)
+    const slot = firstSlot.current
+    const context = slot ? document.createElement('canvas').getContext('2d') : null
+    const observer = new ResizeObserver(entries => {
+      for (const { target, contentRect } of entries) {
+        if (target === grid) {
+          grid.style.setProperty('--grid-height', `${contentRect.height}px`)
+        } else if (slot && context) {
+          // Staff columns share a width, so measure each distinct label once.
+          const { fontWeight, fontSize, fontFamily } = getComputedStyle(slot)
+          context.font = `${fontWeight} ${fontSize} ${fontFamily}`
+          const fits = new Set(Object.values(assignments).map(({ short }) => short)
+            .filter(label => context.measureText(label).width <= contentRect.width))
+          setVisibleLabels(current => current.size === fits.size && [...fits].every(label => current.has(label)) ? current : fits)
+        }
+      }
     })
     observer.observe(grid)
+    if (slot) observer.observe(slot)
     return () => observer.disconnect()
-  }, [])
+  }, [firstStaffId])
 
   function start(event: PointerEvent<HTMLTableCellElement>, id: string, row: number) {
     if ((event.button !== 0 && event.button !== 2) || active.current) return
@@ -137,7 +154,6 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
         <div className="grid-scroll" ref={scrollport} tabIndex={0} role="region" aria-label="Scrollable schedule matrix">
           <table className="matrix" aria-label="Daily schedule and station coverage" style={{
             '--slot-count': rows.length,
-            '--staff-count': Math.max(roster.length, 1),
           } as CSSProperties}>
             <colgroup><col className="time-col" />
               {roster.length ? roster.map(person => <col key={person.id} />) : <col />}
@@ -171,6 +187,8 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                     }
                   }}>
                   <button className={`slot ${shown ?? 'blank'}${inRange ? ' range-preview' : ''}`}
+                    ref={row === 0 && person.id === firstStaffId ? firstSlot : undefined}
+                    title={assignment ? assignments[assignment].name : undefined}
                     aria-label={`${person.name}, ${formatTime(row)}, ${assignment ? assignments[assignment].name : 'Unassigned'}`}
                     onClick={event => { if (event.button === 0 && event.detail === 0) onAssign({ id: person.id, first: row, last: row, tool }) }}
                     onDragOver={event => {
@@ -178,7 +196,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                       event.preventDefault()
                       event.dataTransfer.dropEffect = 'copy'
                     }} onDrop={event => drop(event, person.id, row)}>
-                    {details?.short}
+                    {details && visibleLabels.has(details.short) ? details.short : null}
                   </button>
                 </td>
               }) : row === 0 && <td rowSpan={rows.length} className="matrix-empty">
