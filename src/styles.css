@@ -181,6 +181,7 @@ textarea::placeholder { color: #777081; }
 .roster-empty { text-align: center; padding: 38px 0 20px; }
 .roster-list { padding: 0; margin: 12px 0 0; list-style: none; }
 .roster-list li { display: flex; align-items: center; min-height: 47px; gap: 3px; border-top: 1px solid var(--line); }
+.remove-staff.icon-button:hover { background: #fff0ee; color: #a13136; }
 .row-index { min-width: 25px; color: var(--muted); font-size: 12px; text-align: center; }
 .person-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 650; font-size: 14px; padding-block: 6px; }
 .rename-form { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }

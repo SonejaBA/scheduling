@@ -35,6 +35,23 @@ function App() {
     }
   }, [planner])
 
+  function removeStaff(person: Staff) {
+    const hasAssignments = Object.values(drafts).some(draft => draft[person.id]?.some(Boolean))
+    if (hasAssignments && !window.confirm(`Remove ${person.name} and their assignments from all schedule dates?`)) return false
+
+    setPlanner(current => ({
+      ...current,
+      roster: current.roster.filter(member => member.id !== person.id),
+      drafts: Object.fromEntries(Object.entries(current.drafts).map(([key, draft]) => {
+        if (!Object.hasOwn(draft, person.id)) return [key, draft]
+        const remaining = { ...draft }
+        delete remaining[person.id]
+        return [key, remaining]
+      })),
+    }))
+    return true
+  }
+
   return <>
     <header className="app-header">
       <div className="header-inner">
@@ -48,6 +65,7 @@ function App() {
     </header>
     <main>
       {isStaffPage ? <StaffPage roster={roster}
+        onRemove={removeStaff}
         onAdd={names => {
           const additions = names.map(name => ({ id: crypto.randomUUID(), name }))
           setPlanner(current => ({ ...current, roster: [...current.roster, ...additions] }))

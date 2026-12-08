@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Pencil, Plus, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { parseNames, type Staff } from './schedule'
@@ -8,9 +8,10 @@ type Props = {
   onAdd: (names: string[]) => void
   onRename: (id: string, name: string) => void
   onMove: (id: string, direction: -1 | 1) => void
+  onRemove: (person: Staff) => boolean
 }
 
-export function StaffPage({ roster, onAdd, onRename, onMove }: Props) {
+export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) {
   const [input, setInput] = useState('')
   const [editing, setEditing] = useState<Staff | null>(null)
   const [notice, setNotice] = useState('')
@@ -30,6 +31,12 @@ export function StaffPage({ roster, onAdd, onRename, onMove }: Props) {
     onRename(editing.id, editing.name.trim())
     setEditing(null)
     setNotice('Name updated.')
+  }
+
+  function remove(person: Staff) {
+    if (!onRemove(person)) return
+    if (editing?.id === person.id) setEditing(null)
+    setNotice(`${person.name} removed.`)
   }
 
   return <>
@@ -73,6 +80,8 @@ export function StaffPage({ roster, onAdd, onRename, onMove }: Props) {
               disabled={index === 0} onClick={() => onMove(person.id, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
             <button className="icon-button" title="Move down" aria-label={`Move ${person.name} down`}
               disabled={index === roster.length - 1} onClick={() => onMove(person.id, 1)}><ArrowDown size={16} aria-hidden="true" /></button>
+            <button className="icon-button remove-staff" title="Remove staff member" aria-label={`Remove ${person.name}`}
+              onClick={() => remove(person)}><Trash2 size={16} aria-hidden="true" /></button>
           </li>)}
         </ol>}
       </section>
