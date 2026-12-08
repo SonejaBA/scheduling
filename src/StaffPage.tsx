@@ -1,6 +1,6 @@
+import { ArrowDown, ArrowUp, Pencil, Plus, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Icon } from './Icon'
 import { parseNames, type Staff } from './schedule'
 
 type Props = {
@@ -45,7 +45,7 @@ export function StaffPage({ roster, onAdd, onRename, onMove }: Props) {
           <p className="field-note" id="names-hint">Enter one name or paste several, one per line.</p>
           <textarea id="names" aria-describedby="names-hint" rows={5} placeholder={'Staff 4\nStaff 7\nStaff 9'}
             value={input} onChange={event => setInput(event.target.value)} />
-          <button className="primary" disabled={!names.length}><Icon name="plus" /> Add to roster</button>
+          <button className="primary" disabled={!names.length}><Plus size={18} aria-hidden="true" /> Add to roster</button>
           <span className="notice" role="status">{notice}</span>
         </form>
       </section>
@@ -54,7 +54,7 @@ export function StaffPage({ roster, onAdd, onRename, onMove }: Props) {
           <h2 id="roster-heading">Roster order</h2><span className="badge">{roster.length} {roster.length === 1 ? 'person' : 'people'}</span>
         </div>
         {roster.length === 0 ? <div className="roster-empty">
-          <span className="empty-icon"><Icon name="staff" size={22} /></span>
+          <span className="empty-icon"><Users size={22} aria-hidden="true" /></span>
           <h3>No staff yet</h3><p>Add names to create columns in the matrix.</p>
         </div> : <ol className="roster-list">
           {roster.map((person, index) => <li key={person.id}>
@@ -64,15 +64,15 @@ export function StaffPage({ roster, onAdd, onRename, onMove }: Props) {
               <input autoFocus aria-label="New staff name" value={editing.name}
                 onChange={event => setEditing({ ...editing, name: event.target.value })} />
               <button className="secondary" disabled={!editing.name.trim()}>Save</button>
-              <button className="icon-button" type="button" aria-label="Cancel rename" onClick={() => setEditing(null)}><Icon name="close" /></button>
+              <button className="icon-button" type="button" aria-label="Cancel rename" onClick={() => setEditing(null)}><X size={18} aria-hidden="true" /></button>
             </form> : <>
               <span className="person-name">{person.name}</span>
-              <button className="icon-button" title="Rename" aria-label={`Rename ${person.name}`} onClick={() => setEditing(person)}><Icon name="edit" size={16} /></button>
+              <button className="icon-button" title="Rename" aria-label={`Rename ${person.name}`} onClick={() => setEditing(person)}><Pencil size={16} aria-hidden="true" /></button>
             </>}
             <button className="icon-button" title="Move up" aria-label={`Move ${person.name} up`}
-              disabled={index === 0} onClick={() => onMove(person.id, -1)}><Icon name="up" size={16} /></button>
+              disabled={index === 0} onClick={() => onMove(person.id, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
             <button className="icon-button" title="Move down" aria-label={`Move ${person.name} down`}
-              disabled={index === roster.length - 1} onClick={() => onMove(person.id, 1)}><Icon name="down" size={16} /></button>
+              disabled={index === roster.length - 1} onClick={() => onMove(person.id, 1)}><ArrowDown size={16} aria-hidden="true" /></button>
           </li>)}
         </ol>}
       </section>
