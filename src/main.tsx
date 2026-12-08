@@ -35,6 +35,19 @@ function App() {
     }
   }, [planner])
 
+  function removeStaff(id: string) {
+    setPlanner(current => ({
+      ...current,
+      roster: current.roster.filter(member => member.id !== id),
+      drafts: Object.fromEntries(Object.entries(current.drafts).map(([key, draft]) => {
+        if (!Object.hasOwn(draft, id)) return [key, draft]
+        const remaining = { ...draft }
+        delete remaining[id]
+        return [key, remaining]
+      })),
+    }))
+  }
+
   return <>
     <header className="app-header">
       <div className="header-inner">
@@ -48,6 +61,7 @@ function App() {
     </header>
     <main>
       {isStaffPage ? <StaffPage roster={roster}
+        onRemove={removeStaff}
         onAdd={names => {
           const additions = names.map(name => ({ id: crypto.randomUUID(), name }))
           setPlanner(current => ({ ...current, roster: [...current.roster, ...additions] }))
