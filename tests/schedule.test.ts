@@ -31,14 +31,35 @@ test('replacing a range updates coverage and preserves exact time boundaries', (
     { front: 1, lab: 0, lobby: 0 }, { front: 0, lab: 0, lobby: 0 },
   ])
   assert.deepEqual(scheduleText(roster[0], '2026-12-07', getBlocks(draft.four)).split('\n').slice(1), [
-    '8:00 AM–9:00 AM — Front Counter', '9:00 AM–10:00 AM — Lab',
-    '10:00 AM–10:30 AM — Front Counter', '10:30 AM–11:00 AM — Lunch',
-    '11:30 AM–12:00 PM — Front Counter',
+    '8:00 AM–9:00 AM — FC', '9:00 AM–10:00 AM — Lab',
+    '10:00 AM–10:30 AM — FC', '10:30 AM–11:00 AM — Lunch',
+    '11:30 AM–12:00 PM — FC',
   ])
   const cleared = applyRange(draft, 'four', 4, 0, 'clear')
   assert.equal(getBlocks(cleared.four)[0].start, 5)
   assert.equal(getCoverage(cleared, roster)[2].lab, 1)
   assert.equal(draft.four[2], 'lab')
+})
+
+test('variants count toward their parent station and retain their own time blocks', () => {
+  const draft = {
+    four: ['front-1', 'front-2', 'front-2', 'front-3', 'lab', 'lab-training', 'lobby', 'lobby-training', '10-61'],
+    seven: ['front', 'front-training', null, null, 'lab-training', null, 'lobby-training'],
+    nine: ['lunch', null, null, null, null, null, null, null, 'lunch'],
+  } as const
+  const slots = [...draft.four]
+  assert.deepEqual(getCoverage({ four: slots, seven: [...draft.seven], nine: [...draft.nine] }, roster).slice(0, 9), [
+    { front: 2, lab: 0, lobby: 0 }, { front: 2, lab: 0, lobby: 0 },
+    { front: 1, lab: 0, lobby: 0 }, { front: 1, lab: 0, lobby: 0 },
+    { front: 0, lab: 2, lobby: 0 }, { front: 0, lab: 1, lobby: 0 },
+    { front: 0, lab: 0, lobby: 2 }, { front: 0, lab: 0, lobby: 1 },
+    { front: 0, lab: 0, lobby: 0 },
+  ])
+  assert.deepEqual(scheduleText(roster[0], '2026-12-07', getBlocks(slots)).split('\n').slice(1), [
+    '8:00 AM–8:30 AM — FC 1', '8:30 AM–9:30 AM — FC 2', '9:30 AM–10:00 AM — FC 3',
+    '10:00 AM–10:30 AM — Lab', '10:30 AM–11:00 AM — Lab Training',
+    '11:00 AM–11:30 AM — Lobby', '11:30 AM–12:00 PM — Lobby Training', '12:00 PM–12:30 PM — 10-61',
+  ])
 })
 
 test('the final slot starts at 5:30 PM and ends at 6:00 PM', () => {

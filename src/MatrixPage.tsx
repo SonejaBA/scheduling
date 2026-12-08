@@ -1,13 +1,11 @@
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Info, Users, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, PointerEvent } from 'react'
+import { AssignmentPalette, assignmentDragType } from './AssignmentPalette'
 import {
-  dateKey, formatDate, formatTime, getBlocks, getCoverage, labels, rows, scheduleText,
-  shiftDate, stations, type Assignment, type Draft, type Staff, type Tool,
+  assignments, dateKey, formatDate, formatTime, getBlocks, getCoverage, rows, scheduleText,
+  shiftDate, stationNames, stations, type Assignment, type Draft, type Staff, type Tool,
 } from './schedule'
-
-const palette: Assignment[] = [...stations, 'lunch']
-const dragType = 'application/x-staff-planner-assignment'
 
 type Range = { id: string; first: number; last: number; tool: Tool }
 type Props = {
@@ -46,8 +44,8 @@ function StaffSchedule({ person, date, draft, onClose }: {
     </dl>
     {blocks.length ? <ol className="blocks">
       {blocks.map(block => <li key={block.start}>
-        <span className={`swatch ${block.assignment}`} />
-        <div><strong>{labels[block.assignment].name}</strong><span>{formatTime(block.start)}–{formatTime(block.end)}</span></div>
+        <span className={`swatch ${assignments[block.assignment].station ?? block.assignment}`} />
+        <div><strong>{assignments[block.assignment].name}</strong><span>{formatTime(block.start)}–{formatTime(block.end)}</span></div>
       </li>)}
     </ol> : <p className="muted">No assignments for this date.</p>}
     <button className="primary copy-button" onClick={copySchedule}>
@@ -60,7 +58,7 @@ function StaffSchedule({ person, date, draft, onClose }: {
 }
 
 export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
-  const [tool, setTool] = useState<Assignment>('front')
+  const [tool, setTool] = useState<Assignment>('front-1')
   const [selectedId, setSelectedId] = useState<string>()
   const [preview, setPreview] = useState<Range>()
   const active = useRef<{ pointer: number; button: number; range: Range } | null>(null)
@@ -114,11 +112,10 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
   }
 
   function drop(event: DragEvent, id: string, row: number) {
-    const dropped = event.dataTransfer.getData(dragType)
-    const item = palette.find(candidate => candidate === dropped)
-    if (!item) return
+    const dropped = event.dataTransfer.getData(assignmentDragType)
+    if (!Object.hasOwn(assignments, dropped)) return
     event.preventDefault()
-    onAssign({ id, first: row, last: row, tool: item })
+    onAssign({ id, first: row, last: row, tool: dropped as Assignment })
   }
 
   return <div className="matrix-page">
@@ -133,17 +130,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
             <button className="icon-button" aria-label="Next day" onClick={() => onDate(shiftDate(date, 1))}><ChevronRight size={18} aria-hidden="true" /></button>
             <button className="today-button" onClick={() => onDate(dateKey())}>Today</button>
           </div>
-          <div className="palette" role="group" aria-label="Assignment tools">
-            <span className="small-label">Assign</span>
-            {palette.map(item => <button type="button" className={`tool ${item}`} key={item} aria-pressed={tool === item}
-              draggable onClick={() => setTool(item)} onDragStart={event => {
-                event.dataTransfer.setData(dragType, item)
-                event.dataTransfer.effectAllowed = 'copy'
-                setTool(item)
-              }}>
-              <span className={`swatch ${item}`} />{labels[item].name}
-            </button>)}
-          </div>
+          <AssignmentPalette active={tool} onSelect={setTool} />
         </div>
       </div>
       <div className={`workspace-body${selected ? ' with-inspector' : ''}`}>
@@ -163,7 +150,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                   onClick={() => setSelectedId(current => current === person.id ? undefined : person.id)}>{person.name}</button>
               </th>) : <th scope="col" className="empty-head">Staff assignments</th>}
               {stations.map(station => <th scope="col" key={station} className={`coverage-cell cov-${station}`}>
-                <span className={`swatch ${station}`} />{labels[station].name}
+                <span className={`swatch ${station}`} />{stationNames[station]}
               </th>)}
             </tr></thead>
             <tbody>{rows.map(row => <tr key={row} data-slot={row}>
@@ -172,6 +159,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                 const assignment = draft[person.id]?.[row]
                 const inRange = preview?.id === person.id && row >= Math.min(preview.first, preview.last) && row <= Math.max(preview.first, preview.last)
                 const shown = inRange ? preview.tool : assignment
+                const details = shown && shown !== 'clear' ? assignments[shown] : undefined
                 return <td key={person.id} className={selectedId === person.id ? 'selected-column' : undefined}
                   onPointerDown={event => start(event, person.id, row)} onPointerMove={track}
                   onPointerUp={event => finish(event, true)} onPointerCancel={event => finish(event, false)}
@@ -182,15 +170,15 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                       onAssign({ id: person.id, first: row, last: row, tool: 'clear' })
                     }
                   }}>
-                  <button className={`slot ${shown ?? 'blank'}${inRange ? ' range-preview' : ''}`}
-                    aria-label={`${person.name}, ${formatTime(row)}, ${assignment ? labels[assignment].name : 'Unassigned'}`}
+                  <button className={`slot ${details?.station ?? shown ?? 'blank'}${inRange ? ' range-preview' : ''}`}
+                    aria-label={`${person.name}, ${formatTime(row)}, ${assignment ? assignments[assignment].name : 'Unassigned'}`}
                     onClick={event => { if (event.button === 0 && event.detail === 0) onAssign({ id: person.id, first: row, last: row, tool }) }}
                     onDragOver={event => {
-                      if (!event.dataTransfer.types.includes(dragType)) return
+                      if (!event.dataTransfer.types.includes(assignmentDragType)) return
                       event.preventDefault()
                       event.dataTransfer.dropEffect = 'copy'
                     }} onDrop={event => drop(event, person.id, row)}>
-                    {shown && labels[shown].short}
+                    {details?.short}
                   </button>
                 </td>
               }) : row === 0 && <td rowSpan={rows.length} className="matrix-empty">

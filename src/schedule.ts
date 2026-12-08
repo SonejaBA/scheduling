@@ -1,19 +1,28 @@
 export const stations = ['front', 'lab', 'lobby'] as const
 export type Station = typeof stations[number]
-export type Assignment = Station | 'lunch'
+
+export const stationNames: Record<Station, string> = { front: 'FC', lab: 'Lab', lobby: 'Lobby' }
+
+export const assignments = {
+  front: { name: 'FC', short: 'FC', station: 'front' },
+  'front-1': { name: 'FC 1', short: 'FC 1', station: 'front' },
+  'front-2': { name: 'FC 2', short: 'FC 2', station: 'front' },
+  'front-3': { name: 'FC 3', short: 'FC 3', station: 'front' },
+  'front-training': { name: 'FC Training', short: 'FC Trng', station: 'front' },
+  lab: { name: 'Lab', short: 'Lab', station: 'lab' },
+  'lab-training': { name: 'Lab Training', short: 'Lab Trng', station: 'lab' },
+  lobby: { name: 'Lobby', short: 'Lobby', station: 'lobby' },
+  'lobby-training': { name: 'Lobby Training', short: 'Lobby Trng', station: 'lobby' },
+  lunch: { name: 'Lunch', short: 'Lunch', station: null },
+  '10-61': { name: '10-61', short: '10-61', station: null },
+} satisfies Record<string, { name: string; short: string; station: Station | null }>
+
+export type Assignment = keyof typeof assignments
 export type Tool = Assignment | 'clear'
 export type Staff = { id: string; name: string }
 export type Slots = (Assignment | null)[]
 export type Draft = Record<string, Slots>
 export type Drafts = Record<string, Draft>
-
-export const labels: Record<Tool, { name: string; short: string }> = {
-  front: { name: 'Front Counter', short: 'FC' },
-  lab: { name: 'Lab', short: 'Lab' },
-  lobby: { name: 'Lobby', short: 'Lobby' },
-  lunch: { name: 'Lunch', short: 'Lunch' },
-  clear: { name: 'Clear', short: '' },
-}
 
 export const slotCount = 20
 export const rows = Array.from({ length: slotCount }, (_, row) => row)
@@ -67,7 +76,8 @@ export function getCoverage(draft: Draft, roster: Staff[]) {
     const counts = { front: 0, lab: 0, lobby: 0 }
     for (const { id } of roster) {
       const assignment = draft[id]?.[row]
-      if (assignment && assignment !== 'lunch') counts[assignment]++
+      const station = assignment && assignments[assignment].station
+      if (station) counts[station]++
     }
     return counts
   })
@@ -92,7 +102,7 @@ export function getBlocks(slots: Slots = []): Block[] {
 
 export function scheduleText(person: Staff, date: string, blocks: Block[]) {
   const lines = blocks.map(block =>
-    `${formatTime(block.start)}–${formatTime(block.end)} — ${labels[block.assignment].name}`,
+    `${formatTime(block.start)}–${formatTime(block.end)} — ${assignments[block.assignment].name}`,
   )
   return [`${person.name} · ${formatDate(date)}`, ...(lines.length ? lines : ['No assignments.'])].join('\n')
 }
