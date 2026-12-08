@@ -12,7 +12,7 @@ export const assignments = {
   lab: { name: 'Lab', short: 'Lab', station: 'lab' },
   'lab-training': { name: 'Lab Training', short: 'Training-Lab', station: 'lab' },
   lobby: { name: 'Lobby', short: 'Lobby', station: 'lobby' },
-  'lobby-training': { name: 'Lobby Training', short: 'Lobby Trng', station: 'lobby' },
+  'lobby-training': { name: 'Lobby Training', short: 'Training-Lobby', station: 'lobby' },
   lunch: { name: 'Lunch', short: 'Lunch', station: null },
   // Keep the existing key so saved drafts display the renamed break.
   '10-61': { name: '1061', short: '1061', station: null },

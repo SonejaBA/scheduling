@@ -80,9 +80,13 @@ main:has(> :is(.matrix-page, .master-page)) { display: flex; flex: 1; min-height
 .small-label { font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .075em; color: var(--muted); }
 .palette .small-label { margin-right: 4px; }
 .tool { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: white; font-size: 12px; font-weight: 650; }
-.tool:hover, .tool[aria-pressed=true], .tool[data-selected=true], .tool[aria-expanded=true] { background: #f5effa; border-color: #8569aa; }
+.tool:hover, .tool[aria-pressed=true], .tool[data-selected=true] { background: #f5effa; border-color: #8569aa; }
 .tool[aria-pressed=true], .tool[data-selected=true] { box-shadow: inset 0 0 0 1px #8569aa; color: #4d2f79; }
-.station-tool { position: relative; }
+.station-tool { position: relative; display: flex; }
+.station-tool > .tool { border-radius: 6px 0 0 6px; }
+.variant-toggle { display: grid; place-items: center; padding: 0 4px; color: var(--muted); border: 1px solid var(--line); border-left: 0; border-radius: 0 6px 6px 0; background: white; }
+.variant-toggle:hover, .variant-toggle[aria-expanded=true] { background: #f5effa; border-color: #8569aa; color: var(--accent); }
+.station-tool > button:focus-visible { position: relative; z-index: 1; }
 .variant-tag { background: #e9ddf5; border-radius: 4px; padding: 1px 4px; }
 .station-options {
   position: absolute; top: 100%; left: 0; width: max-content; min-width: 100%; padding: 4px;
@@ -97,7 +101,8 @@ main:has(> :is(.matrix-page, .master-page)) { display: flex; flex: 1; min-height
 .front-training { --fill: #F4CCCC; --ink: #552721; --dot: var(--fill); }
 .lab { --fill: #d9f1ed; --ink: #12584e; --dot: #348e7f; }
 .lab-training { --fill: #B6D7A8; --ink: #214021; --dot: var(--fill); }
-.lobby, .lobby-training { --fill: #6E9816; --ink: #172007; --dot: var(--fill); }
+.lobby { --fill: #6E9816; --ink: #172007; --dot: var(--fill); }
+.lobby-training { --fill: #E3E66B; --ink: #303807; --dot: var(--fill); }
 .lunch { --fill: #0381FF; --ink: #06182e; --dot: var(--fill); }
 [class~="10-61"] { --fill: #CFFFFF; --ink: #1b3f47; --dot: var(--fill); }
 .swatch { width: 8px; height: 8px; flex: 0 0 auto; display: inline-block; border-radius: 3px; border: 1px solid #28213533; background: var(--dot); }
