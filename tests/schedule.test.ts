@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyDailyRange, applyRange, formatTime, getBlocks, getCoverage, getDailySchedule, moveStaff, normalizeDrafts, parseNames, rows, scheduleText, shiftDate, type MasterSchedules } from '../src/schedule.ts'
+import { applyDailyRange, applyRange, formatTime, getBlocks, getCoverage, getDailySchedule, moveStaff, normalizeDrafts, parseNames, reviseMasterSchedule, rows, scheduleText, shiftDate, type MasterSchedule, type MasterSchedules } from '../src/schedule.ts'
 
 const roster = [
   { id: 'four', name: 'Staff 4' },
@@ -102,4 +102,31 @@ test('daily assignments and intentional clears override a master, while old draf
   assert.deepEqual(final.four.slice(0, 3), ['lobby', null, 'lab-training'])
   assert.deepEqual(getCoverage(final, roster)[1], { front: 0, lab: 0, lobby: 0 })
   assert.equal(getDailySchedule('2026-12-14', roster, masters, {}).four[1], 'front-1')
+})
+
+test('saving master revisions from today preserves each previous pattern and its gaps', () => {
+  const original: MasterSchedule = { createdDate: '2026-12-01', startDate: '2026-12-07', endDate: '2026-12-11', days: { Monday: ['front-1'] } }
+  const second = reviseMasterSchedule(original, { ...original, endDate: '', days: { Monday: ['lab'] } }, '2026-12-21')!
+  assert.equal(second.startDate, '2026-12-21')
+  const third = reviseMasterSchedule(second, { ...second, days: { Monday: ['lobby'] } }, '2027-01-04')!
+  const slot = (date: string) => getDailySchedule(date, roster, { four: third }, {}).four[0]
+  assert.equal(slot('2026-12-07'), 'front-1')
+  assert.equal(slot('2026-12-14'), null)
+  assert.equal(slot('2026-12-21'), 'lab')
+  assert.equal(slot('2026-12-28'), 'lab')
+  assert.equal(slot('2027-01-04'), 'lobby')
+})
+
+test('confirmed retroactive revisions can update historical dates and keep later periods for a past-only edit', () => {
+  const original: MasterSchedule = { createdDate: '2026-12-07', startDate: '2026-12-07', endDate: '', days: { Monday: ['front-1'] } }
+  const historyOnly: MasterSchedule = { ...original, startDate: '2026-12-14', endDate: '2026-12-21', days: { Monday: ['lab'] } }
+  assert.equal(reviseMasterSchedule(original, historyOnly, '2026-12-28'), undefined)
+  const confirmed = reviseMasterSchedule(original, historyOnly, '2026-12-28', true)!
+  const slot = (date: string) => getDailySchedule(date, roster, { four: confirmed }, {}).four[0]
+  assert.equal(slot('2026-12-07'), 'front-1')
+  assert.equal(slot('2026-12-14'), 'lab')
+  assert.equal(slot('2026-12-21'), 'lab')
+  assert.equal(slot('2026-12-28'), 'front-1')
+  const continuing = reviseMasterSchedule(confirmed, { ...historyOnly, endDate: '' }, '2026-12-28', true)!
+  assert.equal(getDailySchedule('2027-01-04', roster, { four: continuing }, {}).four[0], 'lab')
 })

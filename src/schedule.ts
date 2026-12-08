@@ -29,11 +29,14 @@ export type Drafts = Record<string, DailyDraft>
 
 export const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'] as const
 export type Weekday = typeof weekdays[number]
-export type MasterSchedule = {
-  createdDate: string
+type MasterPeriod = {
   startDate: string
   endDate: string
   days: Partial<Record<Weekday, Slots>>
+}
+export type MasterSchedule = MasterPeriod & {
+  createdDate: string
+  preservedPeriods?: MasterPeriod[]
 }
 export type MasterSchedules = Record<string, MasterSchedule>
 
@@ -101,13 +104,37 @@ export function applyDailyRange(draft: DailyDraft, id: string, first: number, la
   return { ...draft, [id]: slots }
 }
 
+export function reviseMasterSchedule(previous: MasterSchedule | undefined, next: MasterSchedule, today: string, includePast = false): MasterSchedule | undefined {
+  const startDate = includePast || next.startDate >= today ? next.startDate : today
+  if (next.endDate && next.endDate < startDate) return undefined
+
+  const periods: MasterPeriod[] = previous ? [
+    ...(previous.preservedPeriods ?? []),
+    { startDate: previous.startDate, endDate: previous.endDate, days: previous.days },
+  ] : []
+  const dayBefore = shiftDate(startDate, -1)
+  const preservedPeriods = periods.filter(period => period.startDate < startDate).map(period => ({
+    ...period, endDate: period.endDate && period.endDate < startDate ? period.endDate : dayBefore,
+  }))
+
+  // A confirmed edit to a past-only range leaves later dates intact.
+  if (next.endDate && next.endDate < today) {
+    const dayAfter = shiftDate(next.endDate, 1)
+    for (const period of periods) {
+      if (period.endDate && period.endDate < dayAfter) continue
+      preservedPeriods.push({ ...period, startDate: period.startDate < dayAfter ? dayAfter : period.startDate })
+    }
+  }
+  return { ...next, startDate, preservedPeriods }
+}
+
 export function getDailySchedule(date: string, roster: Staff[], masters: MasterSchedules, draft: DailyDraft): Draft {
   const weekday = weekdays[new Date(`${date}T12:00:00`).getDay() - 1]
+  const applies = (period: MasterPeriod) => date >= period.startDate && (!period.endDate || date <= period.endDate)
   return Object.fromEntries(roster.map(({ id }) => {
     const master = masters[id]
-    const recurring = weekday && master && date >= master.startDate && (!master.endDate || date <= master.endDate)
-      ? master.days[weekday]
-      : undefined
+    const period = master && (applies(master) ? master : master.preservedPeriods?.find(applies))
+    const recurring = weekday && period ? period.days[weekday] : undefined
     const overrides = draft[id]
     return [id, rows.map(row => {
       const override = overrides?.[row]

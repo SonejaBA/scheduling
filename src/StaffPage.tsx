@@ -99,12 +99,12 @@ export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) 
         </ol>}
       </section>
     </div>
-    <dialog className="panel delete-dialog" ref={confirmation} role="alertdialog"
+    <dialog className="panel confirmation-dialog" ref={confirmation} role="alertdialog"
       aria-labelledby="delete-staff-heading" aria-describedby="delete-staff-description"
       onClose={() => setPendingRemoval(null)}>
       <h2 id="delete-staff-heading">Delete {pendingRemoval?.name}?</h2>
       <p id="delete-staff-description">This removes the staff member from the roster and deletes their master schedule and saved assignments across all dates.</p>
-      <div className="delete-dialog-actions">
+      <div className="confirmation-actions">
         <button type="button" className="secondary" onClick={() => confirmation.current?.close()}>Cancel</button>
         <button type="button" className="primary delete-confirm" onClick={confirmRemoval}>Delete staff member</button>
       </div>
