@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarDays, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { parseNames, type Staff } from './schedule'
@@ -87,6 +87,8 @@ export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) 
               <span className="person-name">{person.name}</span>
               <button className="icon-button" title="Rename" aria-label={`Rename ${person.name}`} onClick={() => setEditing(person)}><Pencil size={16} aria-hidden="true" /></button>
             </>}
+            <a className="icon-button" href={`/staff/${encodeURIComponent(person.id)}/master`} title="Master schedule"
+              aria-label={`Master schedule for ${person.name}`}><CalendarDays size={17} aria-hidden="true" /></a>
             <button className="icon-button" title="Move up" aria-label={`Move ${person.name} up`}
               disabled={index === 0} onClick={() => onMove(person.id, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
             <button className="icon-button" title="Move down" aria-label={`Move ${person.name} down`}
@@ -97,12 +99,12 @@ export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) 
         </ol>}
       </section>
     </div>
-    <dialog className="panel delete-dialog" ref={confirmation} role="alertdialog"
+    <dialog className="panel confirmation-dialog" ref={confirmation} role="alertdialog"
       aria-labelledby="delete-staff-heading" aria-describedby="delete-staff-description"
       onClose={() => setPendingRemoval(null)}>
       <h2 id="delete-staff-heading">Delete {pendingRemoval?.name}?</h2>
-      <p id="delete-staff-description">This removes the staff member from the roster and Matrix and deletes their saved assignments across all dates.</p>
-      <div className="delete-dialog-actions">
+      <p id="delete-staff-description">This removes the staff member from the roster and deletes their master schedule and saved assignments across all dates.</p>
+      <div className="confirmation-actions">
         <button type="button" className="secondary" onClick={() => confirmation.current?.close()}>Cancel</button>
         <button type="button" className="primary delete-confirm" onClick={confirmRemoval}>Delete staff member</button>
       </div>

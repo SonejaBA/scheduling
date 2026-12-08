@@ -60,11 +60,11 @@ h3 { font-size: 16px; }
 .date-field input { width: 126px; padding: 5px 2px; border: 0; color: #352945; font-size: 13px; font-weight: 650; }
 .today-button { border: 0; border-left: 1px solid var(--line); background: white; padding: 7px 10px; border-radius: 4px; color: var(--accent); font-size: 13px; font-weight: 650; }
 
-#root:has(> main > .matrix-page) { display: flex; flex-direction: column; height: 100dvh; min-height: 320px; }
-#root:has(> main > .matrix-page) .app-header { flex: none; }
-#root:has(> main > .matrix-page) .header-inner { max-width: none; min-height: 50px; padding-inline: 15px; }
-main:has(> .matrix-page) { display: flex; flex: 1; min-height: 0; width: 100%; max-width: none; padding: 8px 12px; }
-.matrix-page, .workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+#root:has(> main > :is(.matrix-page, .master-page)) { display: flex; flex-direction: column; height: 100dvh; min-height: 320px; }
+#root:has(> main > :is(.matrix-page, .master-page)) .app-header { flex: none; }
+#root:has(> main > :is(.matrix-page, .master-page)) .header-inner { max-width: none; min-height: 50px; padding-inline: 15px; }
+main:has(> :is(.matrix-page, .master-page)) { display: flex; flex: 1; min-height: 0; width: 100%; max-width: none; padding: 8px 12px; }
+.matrix-page, .master-page, .workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .matrix-toolbar {
   position: relative; z-index: 5;
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
@@ -181,17 +181,30 @@ textarea::placeholder { color: #777081; }
 .roster-list { padding: 0; margin: 12px 0 0; list-style: none; }
 .roster-list li { display: flex; align-items: center; min-height: 47px; gap: 3px; border-top: 1px solid var(--line); }
 .remove-staff.icon-button:hover { background: #fff0ee; color: #a13136; }
-.delete-dialog { width: min(420px, calc(100% - 32px)); padding: 22px; color: inherit; }
-.delete-dialog::backdrop { background: #29203966; }
-.delete-dialog h2 { overflow-wrap: anywhere; }
-.delete-dialog p { margin-top: 8px; color: var(--muted); font-size: 14px; line-height: 1.45; }
-.delete-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.confirmation-dialog { width: min(420px, calc(100% - 32px)); padding: 22px; color: inherit; }
+.confirmation-dialog::backdrop { background: #29203966; }
+.confirmation-dialog h2 { overflow-wrap: anywhere; }
+.confirmation-dialog p { margin-top: 8px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.confirmation-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .delete-confirm.primary { background: #a13136; }
 .delete-confirm.primary:hover { background: #85262c; }
 .row-index { min-width: 25px; color: var(--muted); font-size: 12px; text-align: center; }
 .person-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 650; font-size: 14px; padding-block: 6px; }
 .rename-form { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
 .rename-form input { flex: 1; width: 0; min-width: 0; }
+
+.back-link { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 8px; color: var(--accent); font-size: 13px; font-weight: 650; }
+.back-link:hover { text-decoration: underline; }
+.master-title { min-width: 0; }
+.master-title .back-link { margin-bottom: 2px; font-size: 11px; }
+.master-title h1 { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(40vw, 420px); }
+.master-date-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; }
+.master-date-fields label { display: grid; gap: 2px; font-size: 12px; font-weight: 650; }
+.master-date-fields input { min-height: 32px; max-width: 125px; padding: 3px 6px; color: inherit; border: 1px solid #dbd2e6; border-radius: 7px; font-size: 13px; }
+.master-error { flex-basis: 100%; color: #a13136; font-size: 12px; }
+.master-scroll { flex: 1; min-height: 0; }
+.master-grid thead th { overflow-wrap: anywhere; }
+.master-grid .slot { text-overflow: ellipsis; }
 
 @media (min-width: 1050px) {
   .workspace-body.with-inspector { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 245px; }
