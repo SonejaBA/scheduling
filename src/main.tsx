@@ -81,7 +81,7 @@ function App() {
         onRename={(id, name) => setPlanner(current => ({
           ...current, roster: current.roster.map(person => person.id === id ? { ...person, name } : person),
         }))}
-        onMove={(id, direction) => setPlanner(current => ({ ...current, roster: moveStaff(current.roster, id, direction) }))}
+        onMove={(id, targetId, after) => setPlanner(current => ({ ...current, roster: moveStaff(current.roster, id, targetId, after) }))}
       /> : masterPerson ? <MasterSchedulePage person={masterPerson} master={masters[masterPerson.id]}
         onSave={schedule => setPlanner(current => ({
           ...current, masters: { ...current.masters, [masterPerson.id]: schedule },

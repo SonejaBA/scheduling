@@ -1,14 +1,21 @@
-import { ArrowDown, ArrowUp, CalendarDays, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
+import { CalendarDays, GripVertical, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { DragEvent, FormEvent, KeyboardEvent } from 'react'
 import { parseNames, type Staff } from './schedule'
 
 type Props = {
   roster: Staff[]
   onAdd: (names: string[]) => void
   onRename: (id: string, name: string) => void
-  onMove: (id: string, direction: -1 | 1) => void
+  onMove: (id: string, targetId: string, after: boolean) => void
   onRemove: (id: string) => void
+}
+
+const staffDragType = 'application/x-staff-planner-roster'
+
+function dropAfter(event: DragEvent<HTMLLIElement>) {
+  const bounds = event.currentTarget.getBoundingClientRect()
+  return event.clientY >= bounds.top + bounds.height / 2
 }
 
 export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) {
@@ -16,14 +23,69 @@ export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) 
   const [editing, setEditing] = useState<Staff | null>(null)
   const [notice, setNotice] = useState('')
   const [pendingRemoval, setPendingRemoval] = useState<Staff | null>(null)
+  const [draggedId, setDraggedId] = useState<string>()
+  const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean }>()
   const confirmation = useRef<HTMLDialogElement>(null)
   const rosterHeading = useRef<HTMLHeadingElement>(null)
+  const restoreFocus = useRef<HTMLButtonElement | null>(null)
   const names = parseNames(input)
 
   useLayoutEffect(() => {
     const dialog = confirmation.current
     if (pendingRemoval && dialog && !dialog.open) dialog.showModal()
   }, [pendingRemoval])
+
+  useLayoutEffect(() => {
+    restoreFocus.current?.focus()
+    restoreFocus.current = null
+  }, [roster])
+
+  function startDrag(event: DragEvent<HTMLButtonElement>, person: Staff) {
+    event.dataTransfer.setData(staffDragType, person.id)
+    event.dataTransfer.effectAllowed = 'move'
+    const row = event.currentTarget.closest('li')
+    if (row) {
+      const bounds = row.getBoundingClientRect()
+      event.dataTransfer.setDragImage(row, event.clientX - bounds.left, event.clientY - bounds.top)
+    }
+    setDraggedId(person.id)
+  }
+
+  function endDrag() {
+    setDraggedId(undefined)
+    setDropTarget(undefined)
+  }
+
+  function hoverRow(event: DragEvent<HTMLLIElement>, id: string) {
+    if (!draggedId) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    const after = dropAfter(event)
+    setDropTarget(current => id === draggedId ? undefined : current?.id === id && current.after === after ? current : { id, after })
+  }
+
+  function movePerson(person: Staff, target: Staff, after: boolean) {
+    onMove(person.id, target.id, after)
+    setNotice(`${person.name} moved ${after ? 'after' : 'before'} ${target.name}.`)
+  }
+
+  function dropRow(event: DragEvent<HTMLLIElement>, target: Staff) {
+    if (!draggedId) return
+    event.preventDefault()
+    const source = roster.find(person => person.id === event.dataTransfer.getData(staffDragType))
+    if (source?.id === draggedId && source.id !== target.id) movePerson(source, target, dropAfter(event))
+    endDrag()
+  }
+
+  function moveWithKeyboard(event: KeyboardEvent<HTMLButtonElement>, person: Staff, index: number) {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    event.preventDefault()
+    const down = event.key === 'ArrowDown'
+    const target = roster[index + (down ? 1 : -1)]
+    if (!target) return
+    restoreFocus.current = event.currentTarget
+    movePerson(person, target, down)
+  }
 
   function add(event: FormEvent) {
     event.preventDefault()
@@ -71,11 +133,22 @@ export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) 
         <div className="roster-heading">
           <h2 id="roster-heading" ref={rosterHeading} tabIndex={-1}>Roster order</h2><span className="badge">{roster.length} {roster.length === 1 ? 'person' : 'people'}</span>
         </div>
+        {roster.length > 1 && <p className="field-note roster-hint" id="roster-reorder-hint">Drag the grip to reorder, or focus it and use the Up and Down arrow keys.</p>}
         {roster.length === 0 ? <div className="roster-empty">
           <span className="empty-icon"><Users size={22} aria-hidden="true" /></span>
           <h3>No staff yet</h3><p>Add names to create columns in the matrix.</p>
-        </div> : <ol className="roster-list">
-          {roster.map((person, index) => <li key={person.id}>
+        </div> : <ol className="roster-list" onDragLeave={event => {
+          const bounds = event.currentTarget.getBoundingClientRect()
+          const { clientX, clientY } = event
+          if (clientX < bounds.left || clientX > bounds.right || clientY < bounds.top || clientY > bounds.bottom) setDropTarget(undefined)
+        }}>
+          {roster.map((person, index) => <li key={person.id}
+            data-dragging={draggedId === person.id} data-drop={dropTarget?.id === person.id ? (dropTarget.after ? 'after' : 'before') : undefined}
+            onDragOver={event => hoverRow(event, person.id)} onDrop={event => dropRow(event, person)}>
+            <button type="button" className="icon-button roster-grip" title="Drag to reorder" aria-label={`Reorder ${person.name}`}
+              aria-describedby={roster.length > 1 ? 'roster-reorder-hint' : undefined} disabled={roster.length < 2}
+              draggable={roster.length > 1} onDragStart={event => startDrag(event, person)} onDragEnd={endDrag}
+              onKeyDown={event => moveWithKeyboard(event, person, index)}><GripVertical size={17} aria-hidden="true" /></button>
             <span className="row-index">{index + 1}</span>
             {editing?.id === person.id ? <form className="rename-form" onSubmit={rename}
               onKeyDown={event => { if (event.key === 'Escape') setEditing(null) }}>
@@ -89,10 +162,6 @@ export function StaffPage({ roster, onAdd, onRename, onMove, onRemove }: Props) 
             </>}
             <a className="icon-button" href={`/staff/${encodeURIComponent(person.id)}/master`} title="Master schedule"
               aria-label={`Master schedule for ${person.name}`}><CalendarDays size={17} aria-hidden="true" /></a>
-            <button className="icon-button" title="Move up" aria-label={`Move ${person.name} up`}
-              disabled={index === 0} onClick={() => onMove(person.id, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
-            <button className="icon-button" title="Move down" aria-label={`Move ${person.name} down`}
-              disabled={index === roster.length - 1} onClick={() => onMove(person.id, 1)}><ArrowDown size={16} aria-hidden="true" /></button>
             <button className="icon-button remove-staff" title="Remove staff member" aria-label={`Remove ${person.name}`}
               onClick={() => setPendingRemoval(person)}><Trash2 size={16} aria-hidden="true" /></button>
           </li>)}

@@ -68,13 +68,18 @@ export function parseNames(input: string) {
   return input.split(/\r?\n/).map(name => name.trim()).filter(Boolean)
 }
 
-export function moveStaff(roster: Staff[], id: string, direction: -1 | 1) {
-  const index = roster.findIndex(person => person.id === id)
-  const next = index + direction
-  if (index < 0 || next < 0 || next >= roster.length) return roster
-  const result = [...roster]
-  ;[result[index], result[next]] = [result[next], result[index]]
-  return result
+export function moveStaff(roster: Staff[], id: string, targetId: string, after: boolean) {
+  if (id === targetId) return roster
+  const from = roster.findIndex(person => person.id === id)
+  const target = roster.findIndex(person => person.id === targetId)
+  if (from < 0 || target < 0) return roster
+  const destination = target - Number(from < target) + Number(after)
+  if (from === destination) return roster
+
+  const reordered = [...roster]
+  const [person] = reordered.splice(from, 1)
+  reordered.splice(destination, 0, person)
+  return reordered
 }
 
 export function applyRange(draft: Draft, id: string, first: number, last: number, tool: Tool): Draft {
