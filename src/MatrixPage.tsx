@@ -1,6 +1,6 @@
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Eraser, Info, Users, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { DragEvent, PointerEvent } from 'react'
-import { Icon } from './Icon'
 import {
   dateKey, formatDate, formatTime, getBlocks, getCoverage, labels, rows, scheduleText,
   shiftDate, stations, type Draft, type Staff, type Tool,
@@ -24,6 +24,7 @@ function StaffSchedule({ person, date, draft, onClose }: {
   const blocks = getBlocks(draft[person.id])
   const text = scheduleText(person, date, blocks)
   const [copy, setCopy] = useState<{ text: string; success: boolean }>()
+  const CopyIcon = copy?.text === text && copy.success ? Check : Copy
 
   async function copySchedule() {
     try {
@@ -37,7 +38,7 @@ function StaffSchedule({ person, date, draft, onClose }: {
   return <aside className="inspector" aria-labelledby="person-heading">
     <div className="inspector-heading">
       <div><span className="small-label">Daily schedule</span><h2 id="person-heading">{person.name}</h2></div>
-      <button className="icon-button" aria-label="Close staff schedule" onClick={onClose}><Icon name="close" /></button>
+      <button className="icon-button" aria-label="Close staff schedule" onClick={onClose}><X size={18} aria-hidden="true" /></button>
     </div>
     <dl className="schedule-span">
       <div><dt>First start</dt><dd>{blocks.length ? formatTime(blocks[0].start) : '—'}</dd></div>
@@ -50,7 +51,7 @@ function StaffSchedule({ person, date, draft, onClose }: {
       </li>)}
     </ol> : <p className="muted">No assignments for this date.</p>}
     <button className="primary copy-button" onClick={copySchedule}>
-      <Icon name={copy?.text === text && copy.success ? 'check' : 'copy'} /> Copy schedule
+      <CopyIcon size={18} aria-hidden="true" /> Copy schedule
     </button>
     <div className="copy-feedback" role="status">{copy?.text === text && (copy.success ? 'Copied to clipboard.' : 'Select and copy the schedule below.')}</div>
     {copy?.text === text && !copy.success && <textarea aria-label="Schedule text" readOnly value={text} rows={5} onFocus={event => event.currentTarget.select()} />}
@@ -109,10 +110,10 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
     <div className="page-heading matrix-heading">
       <div><h1>Schedule matrix</h1><p>Build daily assignments and check station coverage.</p></div>
       <div className="date-controls" aria-label="Schedule date controls">
-        <button className="icon-button" aria-label="Previous day" onClick={() => onDate(shiftDate(date, -1))}><Icon name="left" /></button>
-        <div className="date-field"><Icon name="brand" /><input type="date" aria-label="Schedule date" value={date}
+        <button className="icon-button" aria-label="Previous day" onClick={() => onDate(shiftDate(date, -1))}><ChevronLeft size={18} aria-hidden="true" /></button>
+        <div className="date-field"><CalendarDays size={18} aria-hidden="true" /><input type="date" aria-label="Schedule date" value={date}
           onChange={event => { if (event.target.value) onDate(event.target.value) }} /></div>
-        <button className="icon-button" aria-label="Next day" onClick={() => onDate(shiftDate(date, 1))}><Icon name="right" /></button>
+        <button className="icon-button" aria-label="Next day" onClick={() => onDate(shiftDate(date, 1))}><ChevronRight size={18} aria-hidden="true" /></button>
         <button className="today-button" onClick={() => onDate(dateKey())}>Today</button>
       </div>
     </div>
@@ -127,7 +128,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
               event.dataTransfer.effectAllowed = 'copy'
               setTool(item)
             }}>
-            {item === 'clear' ? <Icon name="clear" size={15} /> : <span className={`swatch ${item}`} />}{labels[item].name}
+            {item === 'clear' ? <Eraser size={15} aria-hidden="true" /> : <span className={`swatch ${item}`} />}{labels[item].name}
           </button>)}
         </div>
         <span className="palette-hint">Click a slot or drag vertically to fill a range.</span>
@@ -172,10 +173,10 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                   </button>
                 </td>
               }) : row === 0 && <td rowSpan={rows.length} className="matrix-empty">
-                <div><span className="empty-icon"><Icon name="staff" size={22} /></span>
+                <div><span className="empty-icon"><Users size={22} aria-hidden="true" /></span>
                   <h3>Add your staff to get started</h3>
                   <p>Each person gets a column in roster order.</p>
-                  <a className="primary" href="/staff">Go to Staff <Icon name="right" size={16} /></a>
+                  <a className="primary" href="/staff">Go to Staff <ChevronRight size={16} aria-hidden="true" /></a>
                 </div>
               </td>}
               {stations.map(station => <td key={station} className={`coverage-cell cov-${station}${coverage[row][station] === 0 ? ' gap' : ''}`}>
@@ -188,7 +189,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
       </div>
       <div className="workspace-footer">
         <span><span className="gap-key">0</span> No coverage</span>
-        <span><Icon name="info" size={15} /> Select a staff header to view exact times.</span>
+        <span><Info size={15} aria-hidden="true" /> Select a staff header to view exact times.</span>
       </div>
     </section>
   </>

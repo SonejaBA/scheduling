@@ -1,6 +1,6 @@
+import { CalendarDays, Table2, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Icon } from './Icon'
 import { MatrixPage } from './MatrixPage'
 import { StaffPage } from './StaffPage'
 import { applyRange, dateKey, moveStaff, type Drafts, type Staff } from './schedule'
@@ -38,10 +38,10 @@ function App() {
   return <>
     <header className="app-header">
       <div className="header-inner">
-        <a href="/" className="brand"><span className="brand-icon"><Icon name="brand" size={21} /></span> Staff Planner</a>
+        <a href="/" className="brand"><span className="brand-icon"><CalendarDays size={21} aria-hidden="true" /></span> Staff Planner</a>
         <nav aria-label="Main navigation">
-          <a href="/" aria-current={!isStaffPage ? 'page' : undefined}><Icon name="matrix" /> Matrix</a>
-          <a href="/staff" aria-current={isStaffPage ? 'page' : undefined}><Icon name="staff" /> Staff</a>
+          <a href="/" aria-current={!isStaffPage ? 'page' : undefined}><Table2 size={18} aria-hidden="true" /> Matrix</a>
+          <a href="/staff" aria-current={isStaffPage ? 'page' : undefined}><Users size={18} aria-hidden="true" /> Staff</a>
         </nav>
         <div className={`save-status${saved ? '' : ' save-error'}`} role="status"><span />{saved ? 'Saved on this browser' : 'Browser storage unavailable'}</div>
       </div>
