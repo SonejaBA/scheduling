@@ -1,13 +1,11 @@
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Eraser, Info, Users, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Info, Users, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, PointerEvent } from 'react'
+import { AssignmentPalette, assignmentDragType } from './AssignmentPalette'
 import {
-  dateKey, formatDate, formatTime, getBlocks, getCoverage, labels, rows, scheduleText,
-  shiftDate, stations, type Draft, type Staff, type Tool,
+  assignments, dateKey, formatDate, formatTime, getBlocks, getCoverage, rows, scheduleText,
+  shiftDate, stationNames, stations, type Assignment, type Draft, type Staff, type Tool,
 } from './schedule'
-
-const tools: Tool[] = [...stations, 'lunch', 'clear']
-const dragType = 'application/x-staff-planner-assignment'
 
 type Range = { id: string; first: number; last: number; tool: Tool }
 type Props = {
@@ -47,7 +45,7 @@ function StaffSchedule({ person, date, draft, onClose }: {
     {blocks.length ? <ol className="blocks">
       {blocks.map(block => <li key={block.start}>
         <span className={`swatch ${block.assignment}`} />
-        <div><strong>{labels[block.assignment].name}</strong><span>{formatTime(block.start)}–{formatTime(block.end)}</span></div>
+        <div><strong>{assignments[block.assignment].name}</strong><span>{formatTime(block.start)}–{formatTime(block.end)}</span></div>
       </li>)}
     </ol> : <p className="muted">No assignments for this date.</p>}
     <button className="primary copy-button" onClick={copySchedule}>
@@ -60,10 +58,10 @@ function StaffSchedule({ person, date, draft, onClose }: {
 }
 
 export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
-  const [tool, setTool] = useState<Tool>('front')
+  const [tool, setTool] = useState<Assignment>('front-1')
   const [selectedId, setSelectedId] = useState<string>()
   const [preview, setPreview] = useState<Range>()
-  const active = useRef<{ pointer: number; range: Range } | null>(null)
+  const active = useRef<{ pointer: number; button: number; range: Range } | null>(null)
   const scrollport = useRef<HTMLDivElement>(null)
   const coverage = getCoverage(draft, roster)
   const selected = roster.find(person => person.id === selectedId)
@@ -78,15 +76,15 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
     return () => observer.disconnect()
   }, [])
 
-  function start(event: PointerEvent<HTMLButtonElement>, id: string, row: number) {
-    if (event.button !== 0 || active.current) return
-    const range = { id, first: row, last: row, tool }
-    active.current = { pointer: event.pointerId, range }
+  function start(event: PointerEvent<HTMLTableCellElement>, id: string, row: number) {
+    if ((event.button !== 0 && event.button !== 2) || active.current) return
+    const range: Range = { id, first: row, last: row, tool: event.button === 2 ? 'clear' : tool }
+    active.current = { pointer: event.pointerId, button: event.button, range }
     event.currentTarget.setPointerCapture(event.pointerId)
     setPreview(range)
   }
 
-  function track(event: PointerEvent<HTMLButtonElement>) {
+  function track(event: PointerEvent<HTMLTableCellElement>) {
     const gesture = active.current
     if (!gesture || gesture.pointer !== event.pointerId) return
     const hit = document.elementFromPoint(event.clientX, event.clientY)
@@ -99,22 +97,25 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
     }
   }
 
-  function finish(event: PointerEvent<HTMLButtonElement>, commit: boolean) {
-    if (active.current?.pointer !== event.pointerId) return
-    if (commit) {
+  function finish(event: PointerEvent<HTMLTableCellElement>, commit: boolean) {
+    const gesture = active.current
+    if (gesture?.pointer !== event.pointerId) return
+    if (commit && event.button === gesture.button) {
       track(event)
-      onAssign(active.current.range)
+      const range = gesture.range
+      const first = Math.min(range.first, range.last)
+      const last = Math.max(range.first, range.last)
+      if (range.tool !== 'clear' || draft[range.id]?.slice(first, last + 1).some(Boolean)) onAssign(range)
     }
     active.current = null
     setPreview(undefined)
   }
 
   function drop(event: DragEvent, id: string, row: number) {
-    const dropped = event.dataTransfer.getData(dragType)
-    const item = tools.find(candidate => candidate === dropped)
-    if (!item) return
+    const dropped = event.dataTransfer.getData(assignmentDragType)
+    if (!Object.hasOwn(assignments, dropped)) return
     event.preventDefault()
-    onAssign({ id, first: row, last: row, tool: item })
+    onAssign({ id, first: row, last: row, tool: dropped as Assignment })
   }
 
   return <div className="matrix-page">
@@ -129,17 +130,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
             <button className="icon-button" aria-label="Next day" onClick={() => onDate(shiftDate(date, 1))}><ChevronRight size={18} aria-hidden="true" /></button>
             <button className="today-button" onClick={() => onDate(dateKey())}>Today</button>
           </div>
-          <div className="palette" role="group" aria-label="Assignment tools">
-            <span className="small-label">Assign</span>
-            {tools.map(item => <button type="button" className={`tool ${item}`} key={item} aria-pressed={tool === item}
-              draggable onClick={() => setTool(item)} onDragStart={event => {
-                event.dataTransfer.setData(dragType, item)
-                event.dataTransfer.effectAllowed = 'copy'
-                setTool(item)
-              }}>
-              {item === 'clear' ? <Eraser size={15} aria-hidden="true" /> : <span className={`swatch ${item}`} />}{labels[item].name}
-            </button>)}
-          </div>
+          <AssignmentPalette active={tool} onSelect={setTool} />
         </div>
       </div>
       <div className={`workspace-body${selected ? ' with-inspector' : ''}`}>
@@ -159,7 +150,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                   onClick={() => setSelectedId(current => current === person.id ? undefined : person.id)}>{person.name}</button>
               </th>) : <th scope="col" className="empty-head">Staff assignments</th>}
               {stations.map(station => <th scope="col" key={station} className={`coverage-cell cov-${station}`}>
-                <span className={`swatch ${station}`} />{labels[station].name}
+                <span className={`swatch ${station}`} />{stationNames[station]}
               </th>)}
             </tr></thead>
             <tbody>{rows.map(row => <tr key={row} data-slot={row}>
@@ -168,19 +159,26 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                 const assignment = draft[person.id]?.[row]
                 const inRange = preview?.id === person.id && row >= Math.min(preview.first, preview.last) && row <= Math.max(preview.first, preview.last)
                 const shown = inRange ? preview.tool : assignment
-                return <td key={person.id} className={selectedId === person.id ? 'selected-column' : undefined}>
+                const details = shown && shown !== 'clear' ? assignments[shown] : undefined
+                return <td key={person.id} className={selectedId === person.id ? 'selected-column' : undefined}
+                  onPointerDown={event => start(event, person.id, row)} onPointerMove={track}
+                  onPointerUp={event => finish(event, true)} onPointerCancel={event => finish(event, false)}
+                  onLostPointerCapture={event => finish(event, false)}
+                  onContextMenu={event => {
+                    event.preventDefault()
+                    if (event.button === 0 && !active.current && assignment) {
+                      onAssign({ id: person.id, first: row, last: row, tool: 'clear' })
+                    }
+                  }}>
                   <button className={`slot ${shown ?? 'blank'}${inRange ? ' range-preview' : ''}`}
-                    aria-label={`${person.name}, ${formatTime(row)}, ${assignment ? labels[assignment].name : 'Unassigned'}`}
-                    onPointerDown={event => start(event, person.id, row)} onPointerMove={track}
-                    onPointerUp={event => finish(event, true)} onPointerCancel={event => finish(event, false)}
-                    onLostPointerCapture={event => finish(event, false)}
-                    onClick={event => { if (event.detail === 0) onAssign({ id: person.id, first: row, last: row, tool }) }}
+                    aria-label={`${person.name}, ${formatTime(row)}, ${assignment ? assignments[assignment].name : 'Unassigned'}`}
+                    onClick={event => { if (event.button === 0 && event.detail === 0) onAssign({ id: person.id, first: row, last: row, tool }) }}
                     onDragOver={event => {
-                      if (!event.dataTransfer.types.includes(dragType)) return
+                      if (!event.dataTransfer.types.includes(assignmentDragType)) return
                       event.preventDefault()
                       event.dataTransfer.dropEffect = 'copy'
                     }} onDrop={event => drop(event, person.id, row)}>
-                    {shown && labels[shown].short}
+                    {details?.short}
                   </button>
                 </td>
               }) : row === 0 && <td rowSpan={rows.length} className="matrix-empty">
@@ -200,7 +198,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
       </div>
       <div className="workspace-footer">
         <span><span className="gap-key">0</span> No coverage <span aria-hidden="true">·</span> {formatTime(0)}–{formatTime(rows.length)}</span>
-        <span><Info size={15} aria-hidden="true" /> Drag vertically to fill a range. Select a staff header for exact times.</span>
+        <span><Info size={15} aria-hidden="true" /> Drag to assign. Right-click or right-drag to clear. Select a staff header for exact times.</span>
       </div>
     </section>
   </div>
