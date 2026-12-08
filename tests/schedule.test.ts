@@ -12,10 +12,13 @@ test('roster order follows input and moving or renaming a person preserves their
   assert.deepEqual(parseNames(' Staff 4\r\n\r\nStaff 7\nStaff 9 '), roster.map(person => person.name))
   const draft = applyRange({}, 'four', 0, 1, 'front')
   const renamed = [{ ...roster[0], name: 'Staff 14' }, ...roster.slice(1)]
-  const moved = moveStaff(renamed, 'four', 1)
+  const moved = moveStaff(renamed, 'four', 'seven', true)
   assert.deepEqual(moved.map(person => person.name), ['Staff 7', 'Staff 14', 'Staff 9'])
   assert.equal(draft[moved[1].id][1], 'front')
   assert.equal(getCoverage(draft, moved)[1].front, 1)
+  assert.deepEqual(moveStaff(renamed, 'four', 'nine', true).map(person => person.id), ['seven', 'nine', 'four'])
+  assert.deepEqual(moveStaff(moved, 'nine', 'seven', false).map(person => person.id), ['nine', 'seven', 'four'])
+  assert.equal(moveStaff(moved, 'seven', 'four', false), moved)
 })
 
 test('replacing a range updates coverage and preserves exact time boundaries', () => {

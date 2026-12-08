@@ -180,6 +180,13 @@ textarea::placeholder { color: #777081; }
 .roster-empty { text-align: center; padding: 38px 0 20px; }
 .roster-list { padding: 0; margin: 12px 0 0; list-style: none; }
 .roster-list li { display: flex; align-items: center; min-height: 47px; gap: 3px; border-top: 1px solid var(--line); }
+.roster-hint { margin-bottom: 0; }
+.roster-grip.icon-button:not(:disabled) { cursor: grab; }
+.roster-grip.icon-button:not(:disabled):active { cursor: grabbing; }
+.roster-grip svg { pointer-events: none; }
+.roster-list [data-dragging=true] { opacity: .45; }
+.roster-list [data-drop=before] { box-shadow: inset 0 2px var(--accent); }
+.roster-list [data-drop=after] { box-shadow: inset 0 -2px var(--accent); }
 .remove-staff.icon-button:hover { background: #fff0ee; color: #a13136; }
 .confirmation-dialog { width: min(420px, calc(100% - 32px)); padding: 22px; color: inherit; }
 .confirmation-dialog::backdrop { background: #29203966; }
