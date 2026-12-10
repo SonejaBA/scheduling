@@ -134,6 +134,8 @@ main:has(> :is(.matrix-page, .master-page)) { display: flex; flex: 1; min-height
 .matrix .cov-lab { right: var(--coverage-width); }
 .matrix .cov-lobby { right: 0; }
 .matrix thead .coverage-cell { background: #eae4f2; color: #40364e; font-size: 11px; line-height: 1.15; padding-inline: 3px; }
+.matrix thead th[data-axis-highlight], .matrix thead th[data-axis-highlight] > button,
+.matrix tbody th[data-axis-highlight] { background: #dfcef2; color: #422369; }
 .coverage-cell .swatch { width: 6px; height: 6px; margin-right: 4px; vertical-align: 1px; }
 .matrix .gap { background: #fff0ee; color: #a13136; border-left-color: #f0dbda; }
 .matrix .cov-front.gap { border-left-color: #c7c0d0; }

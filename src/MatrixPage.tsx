@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Info, Users, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, PointerEvent } from 'react'
 import { AssignmentPalette } from './AssignmentPalette'
 import { useAssignmentGrid, type AssignmentRange } from './useAssignmentGrid'
 import {
@@ -60,6 +60,7 @@ function StaffSchedule({ person, date, draft, onClose }: {
 export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
   const [tool, setTool] = useState<Assignment>('front-1')
   const [selectedId, setSelectedId] = useState<string>()
+  const [hoveredCell, setHoveredCell] = useState<{ row: number; column: number | string }>()
   const [visibleLabels, setVisibleLabels] = useState<ReadonlySet<string>>(new Set())
   const scrollport = useRef<HTMLDivElement>(null)
   const firstSlot = useRef<HTMLButtonElement>(null)
@@ -67,6 +68,15 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
   const coverage = getCoverage(draft, roster)
   const selected = roster.find(person => person.id === selectedId)
   const renderCell = useAssignmentGrid(draft, tool, onAssign)
+
+  function highlightCell(event: PointerEvent<HTMLTableSectionElement>) {
+    if (event.pointerType === 'touch' || !(event.target instanceof Element)) return
+    const cell = event.target.closest('td')
+    const row = cell?.closest('tr')
+    setHoveredCell(cell && row && !cell.classList.contains('matrix-empty')
+      ? { row: row.sectionRowIndex, column: cell.dataset.station ?? cell.cellIndex }
+      : undefined)
+  }
 
   useLayoutEffect(() => {
     const grid = scrollport.current
@@ -118,16 +128,18 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
             </colgroup>
             <thead><tr>
               <th scope="col" className="time-cell">Time</th>
-              {roster.length ? roster.map(person => <th scope="col" className="staff-head" key={person.id}>
+              {roster.length ? roster.map((person, index) => <th scope="col" className="staff-head" key={person.id}
+                data-axis-highlight={hoveredCell?.column === index + 1 || undefined}>
                 <button aria-pressed={selectedId === person.id} title={`View ${person.name}’s schedule`}
                   onClick={() => setSelectedId(current => current === person.id ? undefined : person.id)}>{person.name}</button>
               </th>) : <th scope="col" className="empty-head">Staff assignments</th>}
-              {stations.map(station => <th scope="col" key={station} className={`coverage-cell cov-${station}`}>
+              {stations.map(station => <th scope="col" key={station} className={`coverage-cell cov-${station}`}
+                data-axis-highlight={hoveredCell?.column === station || undefined}>
                 <span className={`swatch ${station}`} />{stationNames[station]}
               </th>)}
             </tr></thead>
-            <tbody>{rows.map(row => <tr key={row} data-slot={row}>
-              <th scope="row" className="time-cell">{formatTime(row)}</th>
+            <tbody onPointerOver={highlightCell} onPointerLeave={() => setHoveredCell(undefined)}>{rows.map(row => <tr key={row} data-slot={row}>
+              <th scope="row" className="time-cell" data-axis-highlight={hoveredCell?.row === row || undefined}>{formatTime(row)}</th>
               {roster.length ? roster.map(person => renderCell({
                 id: person.id, row, label: `${person.name}, ${formatTime(row)}`, visibleLabels,
                 className: selectedId === person.id ? 'selected-column' : undefined,
@@ -139,7 +151,7 @@ export function MatrixPage({ roster, date, draft, onDate, onAssign }: Props) {
                   <a className="primary" href="/staff">Go to Staff <ChevronRight size={16} aria-hidden="true" /></a>
                 </div>
               </td>}
-              {stations.map(station => <td key={station} className={`coverage-cell cov-${station}${coverage[row][station] === 0 ? ' gap' : ''}`}>
+              {stations.map(station => <td key={station} data-station={station} className={`coverage-cell cov-${station}${coverage[row][station] === 0 ? ' gap' : ''}`}>
                 {coverage[row][station]}
               </td>)}
             </tr>)}</tbody>
